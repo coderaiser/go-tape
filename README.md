@@ -18,10 +18,18 @@ go install github.com/coderaiser/go-tape/cmd/tape@latest
 ## Usage
 
 ```sh
-tape [options] [path]
+tape [options] [glob|path]
 tape ./...
 tape ./internal/...
+tape 'internal/**/*_test.go'
 ```
+
+The argument may be a glob of test files (quote it so the shell does not
+expand it) or a go package pattern. Globs are expanded in-process and run
+as their unique packages, with the progress bar counting exactly the
+matched files. Fixtures in `testdata` directories are always excluded
+from duplicate/`Only` scans. The default format is `progress-bar` on a
+terminal and `tap` when output is piped (`-f` overrides both).
 
 ## API
 
@@ -160,13 +168,13 @@ func TestFiles(t *testing.T) {
 ## CLI
 
 ```
-Usage: go-tape [options] [path]
+Usage: go-tape [options] [glob|path]
 
 Options:
   -h                           display this help and exit
   -v                           output version information and exit
   -f, --format format          use a specific output format
-                               default: progress-bar (tap on CI)
+                               default: progress-bar on a terminal (tap when piped, fail on CI)
                                values: tap|progress-bar|short|fail|time|json-lines
   --no-check-scopes            do not check that messages contain scope: 'scope: message'
   --no-check-assertions-count  do not check that assertion count is no more than 1

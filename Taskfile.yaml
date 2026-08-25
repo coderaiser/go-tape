@@ -4,6 +4,10 @@ tasks:
     desc: Run all unit tests
     cmds:
       - go test ./...
+  test:tape:
+    desc: Run the module through the tape runner itself (dogfood)
+    cmds:
+      - tape 'internal/**/*_test.go'
   coverage:
     desc: |
       Run tests with tape scoped to the library package only.
