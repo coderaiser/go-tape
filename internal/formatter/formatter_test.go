@@ -319,3 +319,17 @@ func TestWriteNonEmpty(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestDefaultNameTTY(t *testing.T) {
+	Test(t, "formatter: default on tty is progress-bar", func(t *T) {
+		t.Equal(DefaultName(true), "progress-bar")
+		t.End()
+	})
+}
+
+func TestDefaultNamePipe(t *testing.T) {
+	Test(t, "formatter: default when piped is tap", func(t *T) {
+		t.Equal(DefaultName(false), "tap")
+		t.End()
+	})
+}

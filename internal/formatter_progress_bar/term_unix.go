@@ -9,15 +9,23 @@ import (
 	"unsafe"
 )
 
+type winsize struct {
+	Row, Col       uint16
+	Xpixel, Ypixel uint16
+}
+
+// IsTerminal reports whether f is attached to a terminal.
+func IsTerminal(f *os.File) bool {
+	ws := &winsize{}
+	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(ws)))
+	return errno == 0
+}
+
 func termWidth() int {
 	if v := os.Getenv("TAPE_TERM_WIDTH"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			return n
 		}
-	}
-	type winsize struct {
-		Row, Col       uint16
-		Xpixel, Ypixel uint16
 	}
 	ws := &winsize{}
 	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, os.Stderr.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(ws)))

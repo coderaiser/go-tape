@@ -1,6 +1,7 @@
 package formatter_progress_bar
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -516,6 +517,19 @@ func TestTermWidthSyscall(t *testing.T) {
 		t.TB().Setenv("TAPE_TERM_WIDTH", "")
 		result := termWidth()
 		t.Ok(result >= 80)
+		t.End()
+	})
+}
+
+func TestIsTerminalPipe(t *testing.T) {
+	tape.Test(t, "formatter-progress-bar: pipe is not a terminal", func(t *tape.T) {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.TB().Fatalf("pipe: %v", err)
+		}
+		defer r.Close()
+		defer w.Close()
+		t.NotOk(IsTerminal(r))
 		t.End()
 	})
 }

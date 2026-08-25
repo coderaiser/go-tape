@@ -32,13 +32,23 @@ type Dispatcher struct {
 	modName string
 }
 
+// DefaultName returns the format used when none is given:
+// progress-bar on a terminal, tap when output is piped (CI, editors).
+// CI environments always get the fail formatter instead.
+func DefaultName(isTTY bool) string {
+	if isTTY {
+		return "progress-bar"
+	}
+	return "tap"
+}
+
 // New returns a Dispatcher for the given format string, writer, and total
 // test count. Mirrors the old formatter.New signature so main.go barely changes.
 func New(format string, w io.Writer, total int) *Dispatcher {
 	if ci := os.Getenv("CI"); ci == "1" || ci == "true" {
 		format = "fail"
 	} else if format == "" {
-		format = "progress-bar"
+		format = DefaultName(formatter_progress_bar.IsTerminal(os.Stdout))
 	}
 
 	var f Formatter
