@@ -1,6 +1,6 @@
 [test]
 formatter = "progress-bar"
-exclude = ["fixture"]
+exclude = ["fixture", "testdata"]
 
 [coverage]
 exclude = ["node_modules"]
