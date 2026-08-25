@@ -4,12 +4,20 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	. "github.com/coderaiser/go-tape"
 	"github.com/coderaiser/go-tape/internal/tapeconfig"
 )
+
+func TestDefaultExcludesTestdata(t *testing.T) {
+	Test(t, "tapeconfig: defaults exclude testdata", func(t *T) {
+		t.Ok(slices.Contains(tapeconfig.Default().Test.Exclude, "testdata"))
+		t.End()
+	})
+}
 
 func writeTapeconfigFile(t *testing.T, path, content string) {
 	t.Helper()
@@ -109,7 +117,7 @@ func TestDefaultReturnsExpected(t *testing.T) {
 	Test(t, "tapeconfig: Default() returns expected values", func(t *T) {
 		var expected tapeconfig.Config
 		expected.Test.Formatter = "progress-bar"
-		expected.Test.Exclude = []string{"fixture"}
+		expected.Test.Exclude = []string{"fixture", "testdata"}
 		expected.Coverage.Exclude = []string{"node_modules"}
 		t.DeepEqual(tapeconfig.Default(), expected)
 		t.End()

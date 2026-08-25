@@ -25,7 +25,9 @@ type Config struct {
 func Default() Config {
 	cfg := Config{}
 	cfg.Test.Formatter = "progress-bar"
-	cfg.Test.Exclude = []string{"fixture"}
+	// fixture dirs hold build fixtures and intentional duplicates,
+	// they are never real test targets.
+	cfg.Test.Exclude = []string{"fixture", "testdata"}
 	cfg.Coverage.Exclude = []string{"node_modules"}
 	return cfg
 }
