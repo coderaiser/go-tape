@@ -78,7 +78,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.BoolVar(&ver, "v", false, "output version information and exit")
 	flags.BoolVar(&ver, "version", false, "output version information and exit")
 
-			noCheckScopes := flags.Bool("no-check-scopes", false, "do not check scope format")
+	noCheckScopes := flags.Bool("no-check-scopes", false, "do not check scope format")
 	noCheckAssertions := flags.Bool("no-check-assertions-count", false, "do not check assertion count")
 	noCheckDuplicates := flags.Bool("no-check-duplicates", false, "do not check for duplicates")
 	if err := flags.Parse(args); err != nil {
@@ -114,11 +114,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	path := "./..."
-	if flags.NArg() > 0 {
-		path = flags.Arg(0)
+	sel, err := resolveSelections(flags.Args())
+	if err != nil {
+		if _, werr := fmt.Fprintf(stderr, "tape: %v\n", err); werr != nil {
+			log.Fatal(werr)
+		}
+		return 2
 	}
-	dir := dirFromPattern(path)
+	dir := sel.dir
 
 	tcfg := tapeconfig.Load(dir)
 	exclude := tcfg.Test.Exclude
@@ -157,8 +160,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	// count tests for progress bar total
-	total, err := tapeast.CountTestsInTestFiles(dir, exclude)
+	// count tests for progress bar total — from the exact glob matches
+	// when globs were given, otherwise from the scan directory
+	total := 0
+	if len(sel.files) > 0 {
+		total, err = tapeast.CountTestsInFiles(sel.files)
+	} else {
+		total, err = tapeast.CountTestsInTestFiles(dir, exclude)
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: count tests: %v\n", err)
 		return 1
@@ -173,12 +182,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	// When Only calls are present, compile only the affected packages instead
 	// of the whole module.
+	targets := sel.pkgs
 	if len(onlyCalls) > 0 {
-		pkgDirs := uniquePkgDirs(onlyCalls)
-		path = strings.Join(pkgDirs, " ")
+		targets = uniquePkgDirs(onlyCalls)
 	}
 
-	goArgs := []string{"test", "-json", "-v", path}
+	goArgs := append([]string{"test", "-json", "-v"}, targets...)
 	if pattern := tapeast.BuildRunPattern(onlyCalls); pattern != "" {
 		goArgs = append(goArgs, "-run", pattern)
 	}
@@ -199,7 +208,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	d := formatter.New(*format, stdout, total)
 
 	if *format == "debug" {
-		fmt.Fprintf(stderr, "[tape:debug] path:   %s\n", path)
+		fmt.Fprintf(stderr, "[tape:debug] path:   %s\n", strings.Join(sel.pkgs, " "))
 		fmt.Fprintf(stderr, "[tape:debug] dir:    %s\n", dir)
 		fmt.Fprintf(stderr, "[tape:debug] total:  %d\n", total)
 		fmt.Fprintf(stderr, "[tape:debug] only:   %d\n", len(onlyCalls))

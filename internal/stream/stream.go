@@ -10,13 +10,13 @@ import (
 
 // Event type constants (kebab-case, matching json-lines protocol).
 const (
-	TypeTestEnd     = "test-end"
-	TypeFail        = "fail"
-	TypeUnknownFail = "unknown-fail"
-	TypeComment     = "comment"
-	TypeBuildError  = "build-error"
+	TypeTestEnd      = "test-end"
+	TypeFail         = "fail"
+	TypeUnknownFail  = "unknown-fail"
+	TypeComment      = "comment"
+	TypeBuildError   = "build-error"
 	TypePackageError = "package-error" // package failed for any non-build reason (network, panic, etc.)
-	TypeEnd         = "end"
+	TypeEnd          = "end"
 )
 
 // Event is a single typed event emitted by the stream parser.
@@ -24,11 +24,11 @@ type Event struct {
 	Type string `json:"type"`
 
 	// test-end + fail + unknown-fail + comment
-	Test   string `json:"test,omitempty"`
-	Count  int    `json:"count,omitempty"`
-	Total  int    `json:"total,omitempty"`
-	Failed int    `json:"failed,omitempty"`
-	Skipped bool  `json:"skipped,omitempty"` // true when go test reported this test as skipped
+	Test    string `json:"test,omitempty"`
+	Count   int    `json:"count,omitempty"`
+	Total   int    `json:"total,omitempty"`
+	Failed  int    `json:"failed,omitempty"`
+	Skipped bool   `json:"skipped,omitempty"` // true when go test reported this test as skipped
 
 	// fail fields (from TAPE: sentinel)
 	Message    string `json:"message,omitempty"`

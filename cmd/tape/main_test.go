@@ -10,6 +10,32 @@ import (
 	. "github.com/coderaiser/go-tape"
 )
 
+func TestRunUnmatchedGlob(t *testing.T) {
+	Test(t, "main: unmatched glob exits 2", func(t *T) {
+		dir := t.TB().TempDir()
+		old, _ := os.Getwd()
+		os.Chdir(dir)
+		defer os.Chdir(old)
+
+		var out, errOut strings.Builder
+		code := run([]string{"nope/**/*_test.go"}, &out, &errOut)
+		t.Equal(code, 2)
+		t.End()
+	})
+}
+
+func TestRunGlobSinglePackage(t *testing.T) {
+	Test(t, "main: glob runs the selected package", func(t *T) {
+		var out, errOut strings.Builder
+		code := run([]string{"testdata/covered/*_test.go"}, &out, &errOut)
+		if code != 0 {
+			t.TB().Fatalf("expected exit 0, got %d:\n%s\n%s", code, out.String(), errOut.String())
+		}
+		t.Match(out.String(), regexp.MustCompile(`# pass \d+`))
+		t.End()
+	})
+}
+
 func TestMain(m *testing.M) {
 	// Integration tests run `go test` on testdata packages, which need extra
 	// time for compilation. Raise the timeout for the entire package.

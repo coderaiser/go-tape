@@ -421,9 +421,9 @@ func walkTestFilesWithPath(dir string, exclude []string, fn func(path, src strin
 
 // TestCall is a single tape.Test / tape.Only call found during AST scan.
 type TestCall struct {
-	Kind string   // "Test" or "Only"
-	Name string   // second string-literal argument
-	File string   // absolute path
+	Kind string // "Test" or "Only"
+	Name string // second string-literal argument
+	File string // absolute path
 	Line int
 }
 
@@ -471,7 +471,6 @@ func FindTestsWithLocations(dir string, exclude []string) ([]TestCall, error) {
 	return calls, err
 }
 
-
 func CountTestsInTestFiles(dir string, exclude []string) (int, error) {
 	total := 0
 	err := walkTestFiles(dir, exclude, func(src string) error {
@@ -483,6 +482,28 @@ func CountTestsInTestFiles(dir string, exclude []string) (int, error) {
 		return nil
 	})
 	return total, err
+}
+
+// CountTestsInFiles counts tape.Test/Only/Skip calls in an explicit list of
+// *_test.go files — used when the CLI arguments are globs, so the progress
+// bar totals exactly the selected files instead of a directory tree.
+func CountTestsInFiles(files []string) (int, error) {
+	total := 0
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			return 0, err
+		}
+		if hasBuildIgnore(string(src)) {
+			continue
+		}
+		names, err := findCallNames(string(src), "Test", "Only", "Skip")
+		if err != nil {
+			return 0, err
+		}
+		total += len(names)
+	}
+	return total, nil
 }
 
 // FindAllTestNames returns all tape.Test/Only/Skip name strings in *_test.go files.

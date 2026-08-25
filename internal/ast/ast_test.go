@@ -1792,3 +1792,38 @@ func TestIgnored(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestCountTestsInFiles(t *testing.T) {
+	AstTest(t, "ast: count tests in explicit file list", func(t *AstT) {
+		dir := t.TB().TempDir()
+		path := filepath.Join(dir, "a_test.go")
+		src := dedent.Dedent(`
+			package pkg
+
+			import . "coderaiser/go-tape"
+
+			func TestA(t *testing.T) {
+				Test(t, "a: one", func(t *T) {
+					t.Pass()
+					t.End()
+				})
+			}
+			`)
+		os.WriteFile(path, []byte(src), 0o644)
+
+		count, err := tapeast.CountTestsInFiles([]string{path})
+		if err != nil {
+			t.TB().Fatalf("unexpected error: %v", err)
+		}
+		t.Equal(count, 1)
+		t.End()
+	})
+}
+
+func TestCountTestsInFilesMissing(t *testing.T) {
+	AstTest(t, "ast: count tests in missing file is an error", func(t *AstT) {
+		_, err := tapeast.CountTestsInFiles([]string{"nope/a_test.go"})
+		t.Ok(err != nil)
+		t.End()
+	})
+}

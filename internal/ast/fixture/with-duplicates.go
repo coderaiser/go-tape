@@ -3,8 +3,8 @@
 package fixture
 
 import (
-	"testing"
 	tape "github.com/coderaiser/go-tape"
+	"testing"
 )
 
 func TestDuplicates(t *testing.T) {

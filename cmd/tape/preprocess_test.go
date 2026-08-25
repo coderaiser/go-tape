@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	. "github.com/coderaiser/go-tape"
@@ -155,6 +156,7 @@ func TestDirFromPatternDot(t *testing.T) {
 	Test(t, "preprocess: . maps to .", func(t *T) {
 		t.Equal(dirFromPattern("."), ".")
 		t.End()
+
 	})
 }
 
@@ -226,6 +228,133 @@ func TestUniquePkgDirsMultipleDirs(t *testing.T) {
 		}
 		dirs := uniquePkgDirs(calls)
 		t.DeepEqual(dirs, []string{"./pkg/foo", "./pkg/bar"})
+		t.End()
+	})
+}
+
+// ---------------------------------------------------------------------------
+// resolveSelections — glob arguments
+// ---------------------------------------------------------------------------
+
+func TestResolveSelectionsNoArgs(t *testing.T) {
+	Test(t, "preprocess: no args default to ./...", func(t *T) {
+		sel, err := resolveSelections(nil)
+		t.DeepEqual(sel.pkgs, []string{"./..."})
+		if err != nil {
+			t.TB().Fatalf("unexpected error: %v", err)
+		}
+		t.End()
+	})
+}
+
+func TestResolveSelectionsPatternPassthrough(t *testing.T) {
+	Test(t, "preprocess: package pattern passes through untouched", func(t *T) {
+		sel, err := resolveSelections([]string{"./internal/foo/..."})
+		t.DeepEqual(sel.pkgs, []string{"./internal/foo/..."})
+		if err != nil {
+			t.TB().Fatalf("unexpected error: %v", err)
+		}
+		t.End()
+	})
+}
+
+func TestResolveSelectionsGlobExpandsToPkgs(t *testing.T) {
+	Test(t, "preprocess: glob expands to unique package dirs", func(t *T) {
+		dir := t.TB().TempDir()
+		old, _ := os.Getwd()
+		os.Chdir(dir)
+		defer os.Chdir(old)
+
+		for _, pkg := range []string{"internal/ast", "internal/config"} {
+			os.MkdirAll(filepath.Join(dir, pkg), 0o755)
+			os.WriteFile(filepath.Join(dir, pkg, "x_test.go"), []byte("package x\n"), 0o644)
+		}
+		os.WriteFile(filepath.Join(dir, "README.md"), []byte(""), 0o644)
+
+		sel, err := resolveSelections([]string{"internal/**/*_test.go"})
+		if err != nil {
+			t.TB().Fatalf("unexpected error: %v", err)
+		}
+		t.DeepEqual(sel.pkgs, []string{"./internal/ast", "./internal/config"})
+		t.End()
+	})
+}
+
+func TestResolveSelectionsGlobCollectsFiles(t *testing.T) {
+	Test(t, "preprocess: glob collects matched _test.go files", func(t *T) {
+		dir := t.TB().TempDir()
+		old, _ := os.Getwd()
+		os.Chdir(dir)
+		defer os.Chdir(old)
+
+		os.MkdirAll(filepath.Join(dir, "pkg"), 0o755)
+		os.WriteFile(filepath.Join(dir, "pkg", "a_test.go"), []byte("package pkg\n"), 0o644)
+		os.WriteFile(filepath.Join(dir, "pkg", "main.go"), []byte("package pkg\n"), 0o644)
+
+		sel, err := resolveSelections([]string{"pkg/*_test.go"})
+		if err != nil {
+			t.TB().Fatalf("unexpected error: %v", err)
+		}
+		t.Equal(len(sel.files), 1)
+		t.End()
+	})
+}
+
+func TestResolveSelectionsUnmatchedGlobErrors(t *testing.T) {
+	Test(t, "preprocess: unmatched glob is an error", func(t *T) {
+		dir := t.TB().TempDir()
+		old, _ := os.Getwd()
+		os.Chdir(dir)
+		defer os.Chdir(old)
+
+		_, err := resolveSelections([]string{"nope/**/*_test.go"})
+		t.Ok(err != nil)
+		t.End()
+	})
+}
+
+func TestResolveSelectionsGlobScanRootIsCommonDir(t *testing.T) {
+	Test(t, "preprocess: glob scan root is the common directory", func(t *T) {
+		dir := t.TB().TempDir()
+		old, _ := os.Getwd()
+		os.Chdir(dir)
+		defer os.Chdir(old)
+
+		for _, pkg := range []string{"internal/ast", "internal/config"} {
+			os.MkdirAll(filepath.Join(dir, pkg), 0o755)
+			os.WriteFile(filepath.Join(dir, pkg, "x_test.go"), []byte("package x\n"), 0o644)
+		}
+
+		sel, err := resolveSelections([]string{"internal/**/*_test.go"})
+		if err != nil {
+			t.TB().Fatalf("unexpected error: %v", err)
+		}
+		t.Equal(sel.dir, "internal")
+		t.End()
+	})
+}
+
+// ---------------------------------------------------------------------------
+// commonRoot
+// ---------------------------------------------------------------------------
+
+func TestCommonRootSharedPrefix(t *testing.T) {
+	Test(t, "preprocess: commonRoot returns shared prefix", func(t *T) {
+		t.Equal(commonRoot([]string{"./a/b/x", "./a/c/y"}), "a")
+		t.End()
+	})
+}
+
+func TestCommonRootDisjoint(t *testing.T) {
+	Test(t, "preprocess: commonRoot of disjoint paths is .", func(t *T) {
+		t.Equal(commonRoot([]string{"a/x", "b/y"}), ".")
+		t.End()
+	})
+}
+
+func TestHasGlobMeta(t *testing.T) {
+	Test(t, "preprocess: detects glob metacharacters", func(t *T) {
+		t.Ok(hasGlobMeta("**/*_test.go") && !hasGlobMeta("./..."))
 		t.End()
 	})
 }

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/bmatcuk/doublestar/v4"
 
 	tapeast "github.com/coderaiser/go-tape/internal/ast"
 )
@@ -70,6 +73,103 @@ func dirFromPattern(path string) string {
 		return "."
 	}
 	return dir
+}
+
+// hasGlobMeta reports whether arg contains glob metacharacters.
+func hasGlobMeta(arg string) bool {
+	return strings.ContainsAny(arg, "*?[")
+}
+
+// selection is the resolved form of the CLI positional arguments:
+// pkgs are passed to `go test`, files are the matched *_test.go paths
+// (empty when only package patterns were given) and dir is the root
+// used for AST scans (duplicates, Only calls, totals).
+type selection struct {
+	pkgs  []string
+	files []string
+	dir   string
+}
+
+// resolveSelections turns CLI positional arguments into a selection.
+// Package patterns ("./...", ./pkg) pass through untouched; globs are
+// expanded in-process and mapped to their unique package directories.
+func resolveSelections(args []string) (selection, error) {
+	if len(args) == 0 {
+		return selection{pkgs: []string{"./..."}, dir: "."}, nil
+	}
+
+	var sel selection
+	seen := make(map[string]bool)
+	var roots []string
+	sawGlob := false
+
+	for _, arg := range args {
+		if !hasGlobMeta(arg) {
+			if !seen[arg] {
+				seen[arg] = true
+				sel.pkgs = append(sel.pkgs, arg)
+			}
+			roots = append(roots, dirFromPattern(arg))
+			continue
+		}
+		sawGlob = true
+		matches, err := doublestar.FilepathGlob(arg)
+		if err != nil {
+			return selection{}, err
+		}
+		for _, m := range matches {
+			if !strings.HasSuffix(m, "_test.go") {
+				continue
+			}
+			sel.files = append(sel.files, m)
+			pkg := pkgFromDir(filepath.Dir(m))
+			if !seen[pkg] {
+				seen[pkg] = true
+				sel.pkgs = append(sel.pkgs, pkg)
+			}
+			roots = append(roots, filepath.Dir(m))
+		}
+	}
+
+	if sawGlob && len(sel.files) == 0 {
+		return selection{}, fmt.Errorf("no test files match: %s", strings.Join(args, " "))
+	}
+
+	sel.dir = commonRoot(roots)
+	return sel, nil
+}
+
+// pkgFromDir converts a directory path into a go test package argument.
+func pkgFromDir(dir string) string {
+	rel, err := filepath.Rel(".", dir)
+	if err != nil {
+		rel = dir
+	}
+	rel = filepath.ToSlash(rel)
+	if rel == "." || rel == "" {
+		return "."
+	}
+	return "./" + strings.TrimSuffix(rel, "/")
+}
+
+// commonRoot returns the deepest directory containing all given paths.
+func commonRoot(paths []string) string {
+	if len(paths) == 0 {
+		return "."
+	}
+	prefix := strings.Split(filepath.ToSlash(filepath.Clean(paths[0])), "/")
+	for _, p := range paths[1:] {
+		parts := strings.Split(filepath.ToSlash(filepath.Clean(p)), "/")
+		n := 0
+		for n < len(prefix) && n < len(parts) && prefix[n] == parts[n] {
+			n++
+		}
+		prefix = prefix[:n]
+	}
+	if len(prefix) == 0 || (len(prefix) == 1 && prefix[0] == ".") {
+		return "."
+	}
+	return strings.Join(prefix, "/")
 }
 
 // uniquePkgDirs returns one "./rel/path/to/pkg" entry per unique package
