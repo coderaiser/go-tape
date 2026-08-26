@@ -175,7 +175,23 @@ func TestBuiltinOperatorsOutputContainsDiff(t *testing.T) {
 	})
 }
 
+// -- helpers --
+
+// disableSkipReporting keeps go-tape's own machinery tests from emitting
+// --- SKIP events. The suite's permanent Test.Skip/Only self-tests must not
+// show up as `# skip N` on every dev run; the user-facing reporting path is
+// covered end-to-end by cmd/tape's fixture tests.
+func disableSkipReporting(t *testing.T) {
+	t.Helper()
+	prev := reportSkips
+	reportSkips = false
+	t.Cleanup(func() {
+		reportSkips = prev
+	})
+}
+
 func TestTestSkipNoop(t *testing.T) {
+	disableSkipReporting(t)
 	ran := false
 	Test.Skip(t, "tape: skipped block", func(t *T) { ran = true })
 	if ran {
@@ -223,6 +239,7 @@ func TestOnly(t *testing.T) {
 }
 
 func TestSkip(t *testing.T) {
+	disableSkipReporting(t)
 	Test.Skip(t, "tape: Test.Skip skips the test", func(t *T) {
 		t.Ok(false)
 		t.End()
@@ -230,6 +247,7 @@ func TestSkip(t *testing.T) {
 }
 
 func TestSkipDoesNotSkipParent(t *testing.T) {
+	disableSkipReporting(t)
 	passed := false
 	Test.Skip(t, "tape: Test.Skip does not skip parent", func(t *T) {
 		t.Ok(false)
@@ -242,6 +260,7 @@ func TestSkipDoesNotSkipParent(t *testing.T) {
 }
 
 func TestSkipDoesNotRunFn(t *testing.T) {
+	disableSkipReporting(t)
 	ran := false
 	Test.Skip(t, "tape: Test.Skip fn must not run", func(t *T) {
 		ran = true
@@ -253,6 +272,7 @@ func TestSkipDoesNotRunFn(t *testing.T) {
 }
 
 func TestSkipParentIsNotMarkedSkipped(t *testing.T) {
+	disableSkipReporting(t)
 	Test.Skip(t, "tape: Test.Skip parent stays clean", func(t *T) {
 		t.End()
 	})
@@ -274,6 +294,7 @@ func TestExtend(t *testing.T) {
 }
 
 func TestExtendFnSkipIsNoop(t *testing.T) {
+	disableSkipReporting(t)
 	Test(t, "tape: ExtendFn.Skip does not run the body", func(t *T) {
 		ran := false
 		ef := Extend(func(base *T) *T { return base })
@@ -297,6 +318,7 @@ func TestExtendFnOnlyRuns(t *testing.T) {
 }
 
 func TestOnlyGuardSkipsOthers(t *testing.T) {
+	disableSkipReporting(t)
 	ran := false
 	// call through a variable so the CLI's Only scan does not mistake this
 	// permanent test for a temporary debug filter and restrict the suite
@@ -449,6 +471,7 @@ func TestTestOnlyCallsFnDirectly(t *testing.T) {
 }
 
 func TestTestFnSkipIsNoop(t *testing.T) {
+	disableSkipReporting(t)
 	ran := false
 	Test.Skip(t, "tape: skip test", func(_ *T) { ran = true })
 	if ran {

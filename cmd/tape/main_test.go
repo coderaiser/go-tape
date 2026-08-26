@@ -183,6 +183,30 @@ func TestSkippedCountMatchesSkipCalls(t *testing.T) {
 	})
 }
 
+func TestUserSkipReportedViaTestDotSkip(t *testing.T) {
+	t.Setenv("TAPE_CHECK_SKIPPED", "0")
+	var out, errOut strings.Builder
+	code := run([]string{"-f", "tap", "./testdata/userskip/..."}, &out, &errOut)
+	tapOut := out.String()
+
+	Test(t, "main: Test.Skip run exits 0", func(t *T) {
+		t.Equal(code, 0)
+		t.End()
+	})
+	Test(t, "main: Test.Skip counts towards total and pass", func(t *T) {
+		t.Match(tapOut, "# tests 3\n# pass 2")
+		t.End()
+	})
+	Test(t, "main: Test.Skip is reported as `# skip 1`", func(t *T) {
+		t.Match(tapOut, "# skip 1")
+		t.End()
+	})
+	Test(t, "main: skipped body does not run", func(t *T) {
+		t.NotMatch(tapOut, "not ok")
+		t.End()
+	})
+}
+
 func TestCoverageFlagExitZero(t *testing.T) {
 	Test(t, "main: -c exits 0 when all covered", func(t *T) {
 		var out, errOut strings.Builder

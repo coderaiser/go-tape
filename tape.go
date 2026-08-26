@@ -14,6 +14,13 @@ var (
 	mu       sync.Mutex
 	count    = make(map[*testing.T]int)
 	onlyName string
+
+	// reportSkips controls whether Skip paths emit --- SKIP events into the
+	// go test stream (which the runner counts as `# skip N`). It is disabled
+	// by go-tape's own machinery tests so the suite's permanent self-tests
+	// do not pollute every dev run with phantom skips — mirroring supertape,
+	// whose .skip/.only specs run in an isolated harness.
+	reportSkips = true
 )
 
 func setOnlyName(name string) {
@@ -67,6 +74,9 @@ type TestFn func(t *testing.T, name string, fn func(t *T))
 // test is not affected.
 func (f TestFn) Skip(t *testing.T, name string, _ func(t *T)) {
 	t.Helper()
+	if !reportSkips {
+		return
+	}
 	t.Run(name, func(t *testing.T) { t.Skip() })
 }
 
@@ -95,7 +105,9 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 		// Mirrors supertape's .only: non-matching tests do not run but are
 		// counted as `# skip N` in the summary. A skipping subtest emits
 		// the --- SKIP event the runner counts.
-		t.Run(name, func(t *testing.T) { t.Skip() })
+		if reportSkips {
+			t.Run(name, func(t *testing.T) { t.Skip() })
+		}
 		return
 	}
 

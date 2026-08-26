@@ -47,6 +47,9 @@ type ExtendFn[XT any] func(t *testing.T, name string, fn func(XT))
 // the run reports `# skip N`.
 func (f ExtendFn[XT]) Skip(t *testing.T, name string, _ func(XT)) {
 	t.Helper()
+	if !reportSkips {
+		return
+	}
 	t.Run(name, func(t *testing.T) { t.Skip() })
 }
 
