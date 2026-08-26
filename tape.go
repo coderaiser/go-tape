@@ -84,7 +84,10 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 	mu.Unlock()
 
 	if only != "" && name != only {
-		t.Run(name, func(t *testing.T) { t.Skip() })
+		// Filtered out by Only: drop the test entirely instead of creating
+		// a skipping subtest. A t.Skip() here would emit a --- SKIP event
+		// in the go test stream and be counted by the runner as a user
+		// skip, polluting `# skip N` in the summary.
 		return
 	}
 
