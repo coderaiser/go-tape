@@ -298,7 +298,10 @@ func TestExtendFnOnlyRuns(t *testing.T) {
 
 func TestOnlyGuardSkipsOthers(t *testing.T) {
 	ran := false
-	Test.Only(t, "tape: only guard: target", func(t *T) {
+	// call through a variable so the CLI's Only scan does not mistake this
+	// permanent test for a temporary debug filter and restrict the suite
+	only := Test.Only
+	only(t, "tape: only guard: target", func(t *T) {
 		t.Ok(true)
 		t.End()
 	})
