@@ -43,7 +43,12 @@ var BuiltinOperators = Operators{
 type ExtendFn[XT any] func(t *testing.T, name string, fn func(XT))
 
 // Skip marks the subtest as skipped without running its body.
-func (f ExtendFn[XT]) Skip(_ *testing.T, _ string, _ func(XT)) {}
+// Mirrors supertape's extendedTape.skip: registers a skipping subtest so
+// the run reports `# skip N`.
+func (f ExtendFn[XT]) Skip(t *testing.T, name string, _ func(XT)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) { t.Skip() })
+}
 
 // Only runs one subtest; all others are skipped via the onlyName guard.
 func (f ExtendFn[XT]) Only(t *testing.T, name string, fn func(XT)) {

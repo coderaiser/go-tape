@@ -58,9 +58,17 @@ func hit(t *testing.T) {
 // enabling Test.Skip(t, name, fn) and Test.Only(t, name, fn) syntax.
 type TestFn func(t *testing.T, name string, fn func(t *T))
 
-// Skip marks a subtest as skipped without running its body.
+// Skip marks the subtest as skipped without running its body.
 // Use as Test.Skip(t, name, fn).
-func (f TestFn) Skip(_ *testing.T, _ string, _ func(t *T)) {}
+//
+// Mirrors supertape's test.skip: the body never runs, but the test is
+// reported in the summary as `# skip N`. Implemented by registering a
+// skipping subtest so a --- SKIP event reaches the runner; the parent
+// test is not affected.
+func (f TestFn) Skip(t *testing.T, name string, _ func(t *T)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) { t.Skip() })
+}
 
 // Only runs a single subtest, skipping all others.
 // Use as Test.Only(t, name, fn).
@@ -84,10 +92,10 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 	mu.Unlock()
 
 	if only != "" && name != only {
-		// Filtered out by Only: drop the test entirely instead of creating
-		// a skipping subtest. A t.Skip() here would emit a --- SKIP event
-		// in the go test stream and be counted by the runner as a user
-		// skip, polluting `# skip N` in the summary.
+		// Mirrors supertape's .only: non-matching tests do not run but are
+		// counted as `# skip N` in the summary. A skipping subtest emits
+		// the --- SKIP event the runner counts.
+		t.Run(name, func(t *testing.T) { t.Skip() })
 		return
 	}
 
