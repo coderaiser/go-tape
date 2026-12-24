@@ -12,6 +12,7 @@ import (
 
 func TestTimeEventTestEndReturnsEmpty(t *testing.T) {
 	Test(t, "formatter-time: test-end event returns empty string", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		result := f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
@@ -22,6 +23,7 @@ func TestTimeEventTestEndReturnsEmpty(t *testing.T) {
 
 func TestTimeEventTestEndWritesCR(t *testing.T) {
 	Test(t, "formatter-time: test-end writes CR-prefixed progress line", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
@@ -32,6 +34,7 @@ func TestTimeEventTestEndWritesCR(t *testing.T) {
 
 func TestTimeEventTestEndWritesPct(t *testing.T) {
 	Test(t, "formatter-time: test-end writes percentage", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
@@ -42,6 +45,7 @@ func TestTimeEventTestEndWritesPct(t *testing.T) {
 
 func TestTimeEventTestEndWritesCount(t *testing.T) {
 	Test(t, "formatter-time: test-end writes count/total", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
@@ -52,6 +56,7 @@ func TestTimeEventTestEndWritesCount(t *testing.T) {
 
 func TestTimeEventTestEndWritesTestName(t *testing.T) {
 	Test(t, "formatter-time: test-end writes test name", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
@@ -62,6 +67,7 @@ func TestTimeEventTestEndWritesTestName(t *testing.T) {
 
 func TestTimeEventTestEndWithFail(t *testing.T) {
 	Test(t, "formatter-time: test-end with failures writes red count", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: bar", Count: 1, Total: 10, Failed: 1})
@@ -72,6 +78,7 @@ func TestTimeEventTestEndWithFail(t *testing.T) {
 
 func TestTimeEventTestEndWithFailScope(t *testing.T) {
 	Test(t, "formatter-time: test-end with failures writes test name", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: bar", Count: 1, Total: 10, Failed: 1})
@@ -82,6 +89,7 @@ func TestTimeEventTestEndWithFailScope(t *testing.T) {
 
 func TestTimeEventNonTestEndDelegates(t *testing.T) {
 	Test(t, "formatter-time: non-test-end events delegate to progress-bar", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		result := f.Event(stream.Event{Type: stream.TypeComment, Message: "note"})
@@ -93,6 +101,7 @@ func TestTimeEventNonTestEndDelegates(t *testing.T) {
 func TestTimeClockEnv(t *testing.T) {
 	Test(t, "formatter-time: custom clock emoji appears in writer output", func(t *T) {
 		t.TB().Setenv("TAPE_TIME_CLOCK", "X")
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: x", Count: 1, Total: 10})
@@ -112,6 +121,7 @@ func TestTimeClockEnvConstructs(t *testing.T) {
 
 func TestTimeEndDelegates(t *testing.T) {
 	Test(t, "formatter-time: End delegates to progress-bar", func(t *T) {
+		t.TB().Setenv("TAPE_TIME", "1")
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		result := f.End(5, 0, 0)

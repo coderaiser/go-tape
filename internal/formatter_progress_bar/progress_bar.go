@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/coderaiser/go-tape/internal/formatter_tap"
@@ -40,26 +41,27 @@ func New(total int) *ProgressBarFormatter {
 		color = DEFAULT_COLOR
 	}
 
-	min := 100
-	if v := os.Getenv("TAPE_PROGRESS_BAR_MIN"); v != "" {
-		if n, err := fmt.Sscanf(v, "%d", &min); n != 1 || err != nil {
-			min = 100
-		}
-	}
-
-	show := total >= min
-	if v := os.Getenv("TAPE_PROGRESS_BAR"); v == "1" {
-		show = true
-	} else if v == "0" {
-		show = false
-	}
-
 	return &ProgressBarFormatter{
 		total:    total,
 		Color:    color,
 		stackEnv: os.Getenv("TAPE_PROGRESS_BAR_STACK"),
-		show:     show,
+		show:     Shown(total, "TAPE_PROGRESS_BAR", "TAPE_PROGRESS_BAR_MIN"),
 	}
+}
+
+func Shown(total int, name, minName string) bool {
+	switch os.Getenv(name) {
+	case "1":
+		return true
+	case "0":
+		return false
+	}
+	limit, err := strconv.Atoi(os.Getenv(minName))
+	if err != nil {
+		limit = 100
+	}
+	ci := os.Getenv("CI")
+	return total >= limit && ci != "1" && ci != "true"
 }
 
 func (f *ProgressBarFormatter) Start() string { return "TAP version 13\n" }
@@ -297,3 +299,8 @@ var RenderBar = renderBar
 
 // Truncate exported for time formatter
 var Truncate = truncate
+
+func (f *ProgressBarFormatter) Silence(stack string) {
+	f.show = false
+	f.stackEnv = stack
+}

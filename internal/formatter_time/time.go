@@ -10,10 +10,13 @@ import (
 	"github.com/coderaiser/go-tape/internal/stream"
 )
 
+const defaultColor = "#218bff"
+
 type TimeFormatter struct {
 	*formatter_progress_bar.ProgressBarFormatter
 	startTime time.Time
 	clock     string
+	show      bool
 	w         io.Writer
 }
 
@@ -22,9 +25,17 @@ func New(total int, w io.Writer) *TimeFormatter {
 	if clock == "" {
 		clock = "\u23f3"
 	}
+	bar := formatter_progress_bar.New(total)
+	bar.Color = os.Getenv("TAPE_TIME_COLOR")
+	if bar.Color == "" {
+		bar.Color = defaultColor
+	}
+	bar.Silence(os.Getenv("TAPE_TIME_STACK"))
+	show := formatter_progress_bar.Shown(total, "TAPE_TIME", "TAPE_TIME_MIN")
 	return &TimeFormatter{
-		ProgressBarFormatter: formatter_progress_bar.New(total),
+		ProgressBarFormatter: bar,
 		clock:                clock,
+		show:                 show,
 		w:                    w,
 	}
 }
@@ -38,6 +49,9 @@ func (f *TimeFormatter) Event(e stream.Event) string {
 	if e.Type != stream.TypeTestEnd {
 		return f.ProgressBarFormatter.Event(e)
 	}
+	if !f.show || e.Skipped {
+		return ""
+	}
 	elapsed := time.Since(f.startTime)
 	m := int(elapsed.Minutes())
 	s := int(elapsed.Seconds()) % 60
@@ -48,14 +62,24 @@ func (f *TimeFormatter) Event(e stream.Event) string {
 	if e.Failed > 0 {
 		failStr = fmt.Sprintf("\033[31m%d\033[0m", e.Failed)
 	}
-	bar := formatter_progress_bar.RenderBar(e.Count, e.Total, f.Color)
+	total := max(e.Total, e.Count)
+	bar := formatter_progress_bar.RenderBar(e.Count, total, f.Color)
 	pct := 0
-	if e.Total > 0 {
-		pct = e.Count * 100 / e.Total
+	if total > 0 {
+		pct = e.Count * 100 / total
 	}
 	truncName := formatter_progress_bar.Truncate(e.Test, 30)
 	line := fmt.Sprintf("%s %d%% | %s | %d/%d | %s | %s",
-		bar, pct, failStr, e.Count, e.Total, timeStr, truncName)
+		bar, pct, failStr, e.Count, total, timeStr, truncName)
 	fmt.Fprint(f.w, formatter_progress_bar.DrawLine(line))
 	return ""
+}
+
+func (f *TimeFormatter) End(passed, failed, skipped int) string {
+	result := f.ProgressBarFormatter.End(passed, failed, skipped)
+	if !f.show {
+		return result
+	}
+	fmt.Fprint(f.w, "\r\033[2K\033[?7h\033[?25h")
+	return "\r" + result
 }
