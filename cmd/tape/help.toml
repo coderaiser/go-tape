@@ -12,7 +12,7 @@ desc = "output version information and exit"
 [[options]]
 flag = "-f, --format format"
 desc = "use a specific output format"
-note = "default: progress-bar on a terminal (tap when piped, fail on CI)\n                               values: tap|progress-bar|short|fail|time|json-lines"
+note = "default: progress-bar on a terminal (tap when piped, fail on CI)\n                               values: tap|progress-bar|short|fail|time|json-lines\n                               or NAME for tape-formatter-NAME in PATH"
 
 [[options]]
 flag = "-s, -a, -d"

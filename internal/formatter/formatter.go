@@ -77,8 +77,10 @@ func New(format string, w io.Writer, total int) *Dispatcher {
 		f = formatter_time.New(total, os.Stderr)
 	case "json-lines":
 		f = formatter_json_lines.New(total)
-	default:
+	case "", "progress-bar":
 		f = formatter_progress_bar.New(total)
+	default:
+		f = newExternal(format, w)
 	}
 
 	d := &Dispatcher{f: f, w: w, color: format != "json-lines" && formatter_progress_bar.IsTerminal(os.Stdout)}

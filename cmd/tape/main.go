@@ -98,9 +98,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 4
 	}
 
-	switch *format {
-	case "", "tap", "progress-bar", "short", "fail", "time", "json-lines", "debug":
-	default:
+	if !formatter.Known(*format) {
 		_, _ = fmt.Fprintf(stderr, "tape: unknown format: %q\n", *format)
 		return 4
 	}
@@ -157,9 +155,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *format == "" {
 		*format = tcfg.Test.Formatter
 	}
-	switch *format {
-	case "", "tap", "progress-bar", "short", "fail", "time", "json-lines", "debug":
-	default:
+	if !formatter.Known(*format) {
 		_, _ = fmt.Fprintf(stderr, "tape: unknown format: %q\n", *format)
 		return 4
 	}
