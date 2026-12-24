@@ -29,6 +29,7 @@ func TestNewCustomColorEnv(t *testing.T) {
 func TestNewProgressBarMin(t *testing.T) {
 	tape.Test(t, "formatter-progress-bar: new progress bar min", func(t *tape.T) {
 		t.TB().Setenv("TAPE_PROGRESS_BAR_MIN", "5")
+		t.TB().Setenv("CI", "")
 		pb := New(5)
 		t.Ok(pb.show)
 		t.End()
