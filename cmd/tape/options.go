@@ -57,11 +57,12 @@ func distance(a, b string) int {
 	return row[len(b)]
 }
 
-func collectOnly(pkgs []string) ([]string, error) {
+func collect(pkgs []string) ([]string, int, error) {
 	cmd := exec.Command("go", append([]string{"test", "-json", "-v", "-count=1"}, pkgs...)...)
 	cmd.Env = append(os.Environ(), "TAPE_COLLECT=1")
 	out, runErr := cmd.Output()
 	var names []string
+	total := 0
 	scanner := bufio.NewScanner(bytes.NewReader(out))
 	scanner.Buffer(make([]byte, 64*1024), 64*1024*1024)
 	for scanner.Scan() {
@@ -69,14 +70,17 @@ func collectOnly(pkgs []string) ([]string, error) {
 		if json.Unmarshal(scanner.Bytes(), &event) != nil {
 			continue
 		}
+		if strings.Contains(event.Output, "TAPE_COLLECTED:") {
+			total++
+		}
 		_, payload, found := strings.Cut(event.Output, "TAPE_ONLY_NAME:")
 		var name string
 		if found && json.Unmarshal([]byte(strings.TrimSpace(payload)), &name) == nil && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
 	}
-	if len(names) == 0 {
-		return nil, runErr
+	if len(names) == 0 && total == 0 {
+		return nil, 0, runErr
 	}
-	return names, nil
+	return names, total, nil
 }

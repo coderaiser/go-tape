@@ -84,3 +84,11 @@ func TestGapsExitCodes(t *testing.T) {
 		t.Match(message, "Perhaps you meant `--format`")
 	})
 }
+
+func TestGapsTotalOfLoop(t *testing.T) {
+	_, lines, _ := output("-f", "json-lines", "./testdata/loop")
+
+	Test(t, "gaps: the total counts each name of a loop", func(t *T) {
+		t.Match(lines, `"total":6`)
+	})
+}

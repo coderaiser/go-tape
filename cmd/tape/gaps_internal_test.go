@@ -50,7 +50,7 @@ func TestGapsCollectSkipsText(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	names, _ := collectOnly(nil)
+	names, _, _ := collect(nil)
 
 	Test(t, "gaps: collect skips lines that are not JSON", func(t *T) {
 		t.DeepEqual(names, []string{"one"})

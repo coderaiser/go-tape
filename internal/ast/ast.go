@@ -198,14 +198,14 @@ func literal(lit *ast.BasicLit) string {
 	return name
 }
 
-func ScanCalls(dir string, exclude []string) (total int, dynamicOnly bool, err error) {
+func ScanCalls(dir string, exclude []string) (total int, dynamic bool, err error) {
 	err = walkTestFiles(dir, exclude, func(src string) error {
-		count, dynamic, err := scanSource(src)
+		count, found, err := scanSource(src)
 		total += count
-		dynamicOnly = dynamicOnly || dynamic
+		dynamic = dynamic || found
 		return err
 	})
-	return total, dynamicOnly, err
+	return total, dynamic, err
 }
 
 func ScanFiles(files []string) (total int, err error) {
@@ -233,19 +233,57 @@ func scanSource(src string) (total int, dynamicOnly bool, err error) {
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
-		if !ok || len(call.Args) < 2 {
+		if !ok || !isRunCall(call) {
 			return true
 		}
-		only := isTestMethodCall(call, "Only")
-		if only || isTestCall(call) || isTestMethodCall(call, "Skip") {
-			total++
-		}
-		if _, isLiteral := call.Args[1].(*ast.BasicLit); only && !isLiteral {
+		total++
+		if isTestMethodCall(call, "Only") && !isLiteralName(call) {
 			dynamicOnly = true
 		}
 		return true
 	})
 	return total, dynamicOnly, nil
+}
+
+func HasDynamicNames(dir string, exclude []string) (dynamic bool, err error) {
+	err = walkTestFiles(dir, exclude, func(src string) error {
+		f, err := parser.ParseFile(token.NewFileSet(), "src.go", src, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch node := n.(type) {
+			case *ast.ForStmt:
+				dynamic = dynamic || hasRunCall(node.Body)
+			case *ast.RangeStmt:
+				dynamic = dynamic || hasRunCall(node.Body)
+			case *ast.CallExpr:
+				dynamic = dynamic || isRunCall(node) && !isLiteralName(node)
+			}
+			return true
+		})
+		return nil
+	})
+	return dynamic, err
+}
+
+func isRunCall(call *ast.CallExpr) bool {
+	return len(call.Args) >= 2 && (isTestCall(call) || isTestMethodCall(call, "Only") || isTestMethodCall(call, "Skip"))
+}
+
+func isLiteralName(call *ast.CallExpr) bool {
+	_, ok := call.Args[1].(*ast.BasicLit)
+	return ok
+}
+
+func hasRunCall(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		found = found || ok && isRunCall(call)
+		return !found
+	})
+	return found
 }
 
 // isTestCall reports whether call is a plain Test(...) invocation —

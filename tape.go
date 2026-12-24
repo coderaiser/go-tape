@@ -86,7 +86,11 @@ func (f TestFn) Only(t *testing.T, name string, fn func(t *T), options ...Option
 func skipTest(t *testing.T, name string) {
 	t.Helper()
 	skippedTests.Add(1)
-	if !reportSkips || collecting() {
+	if collecting() {
+		t.Log("TAPE_COLLECTED:")
+		return
+	}
+	if !reportSkips {
 		return
 	}
 	t.Run(name, func(t *testing.T) { t.Skip() })
@@ -113,6 +117,7 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T), options ...Opti
 	t.Helper()
 
 	if collecting() {
+		t.Log("TAPE_COLLECTED:")
 		return
 	}
 

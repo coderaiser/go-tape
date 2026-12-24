@@ -13,7 +13,7 @@ func TestOptions(t *testing.T) {
 	flags.Bool("d", false, "")
 	short := invalidOption(flags, errors.New("flag provided but not defined: -e"))
 	other := invalidOption(flags, errors.New("bad value"))
-	_, err := collectOnly([]string{"./nope"})
+	_, _, err := collect([]string{"./nope"})
 
 	Test(t, "main: a short option gets a short hint", func(t *T) {
 		t.Equal(short, "Invalid option `-e`. Perhaps you meant `-d`")

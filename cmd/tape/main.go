@@ -184,11 +184,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	for i, c := range onlyCalls {
 		names[i] = c.Name
 	}
-	if dynamicOnly {
-		names, err = collectOnly(sel.pkgs)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "tape: collect Only: %v\n", err)
-			return 3
+	dynamicNames, err := tapeast.HasDynamicNames(dir, exclude)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: scan names: %v\n", err)
+		return 3
+	}
+	if dynamicOnly || dynamicNames {
+		collected, count, err := collect(sel.pkgs)
+		if err == nil && dynamicOnly {
+			names = collected
+		}
+		if err == nil && count > 0 {
+			total = count
 		}
 	}
 	if len(names) > 0 {
