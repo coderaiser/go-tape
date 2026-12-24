@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/coderaiser/go-tape/internal/operator"
+	"github.com/coderaiser/go-tape/stub"
 )
 
 func TestGapsBranches(t *testing.T) {
@@ -12,11 +13,19 @@ func TestGapsBranches(t *testing.T) {
 	quiet.emit(operator.Fail("x"), "", "")
 	quiet.closed.Store(true)
 	quiet.Operator("x", operator.Fail("x"))
+	quiet.CalledOnce(stub.New())
 	quiet.assert(operator.Fail("x"), nil)
 
 	other := recorded()
 	other.ended = true
 	other.Operator("x", operator.Fail("x"))
+	other.CalledOnce(stub.New())
+
+	never := stub.New().WithName("never")
+	done := stub.New().WithName("done")
+	done.Call()
+	order := recorded()
+	order.CalledBefore(done, never)
 
 	_, empty := trace(100)
 

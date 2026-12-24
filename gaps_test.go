@@ -2,7 +2,52 @@ package tape
 
 import (
 	"testing"
+
+	"github.com/coderaiser/go-tape/stub"
 )
+
+func TestGapsStubs(t *testing.T) {
+	first := stub.New("result").WithName("first")
+	second := stub.New().WithName("second")
+	first.Call()
+	second.Call(1)
+
+	Test(t, "gaps: calledWith", func(t *T) {
+		t.CalledWith(second, []any{1})
+	})
+	Test(t, "gaps: calledWithNoArgs", func(t *T) {
+		t.CalledWithNoArgs(first)
+	})
+	Test(t, "gaps: notCalled", func(t *T) {
+		t.NotCalled(stub.New())
+	})
+	Test(t, "gaps: calledOnce", func(t *T) {
+		t.CalledOnce(first)
+	})
+	Test(t, "gaps: calledCount", func(t *T) {
+		t.CalledCount(second, 1)
+	})
+	Test(t, "gaps: calledBefore", func(t *T) {
+		t.CalledBefore(first, second)
+	})
+	Test(t, "gaps: calledAfter", func(t *T) {
+		t.CalledAfter(second, first)
+	})
+	Test(t, "gaps: calledInOrder", func(t *T) {
+		t.CalledInOrder([]*stub.Stub{first, second})
+	})
+	Test(t, "gaps: stub operators fail", func(t *T) {
+		tt := recorded()
+		tt.CalledTwice(first)
+		tt.CalledWith(nil, nil)
+		tt.CalledBefore(second, first)
+		tt.CalledAfter(stub.New(), first)
+		tt.CalledInOrder([]*stub.Stub{second, first})
+		tt.CalledWith(stub.New(), nil)
+		tt.CalledWithNoArgs(stub.New())
+		t.Ok(tt.TB().Failed())
+	})
+}
 
 func TestGapsOptions(t *testing.T) {
 	Test(t, "without scope", func(t *T) {
