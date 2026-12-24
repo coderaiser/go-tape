@@ -92,3 +92,15 @@ func TestGapsTotalOfLoop(t *testing.T) {
 		t.Match(lines, `"total":6`)
 	})
 }
+
+func TestGapsEnds(t *testing.T) {
+	t.Setenv("TAPE_TESTDATA_ENDS", "1")
+	code, printed, _ := output("-f", "tap", "./testdata/ends")
+
+	Test(t, "gaps: a hook sets the exit code of the runner", func(t *T) {
+		t.Equal(code, 7)
+	})
+	Test(t, "gaps: the output of a hook is kept", func(t *T) {
+		t.Match(printed, "tests ends\n")
+	})
+}

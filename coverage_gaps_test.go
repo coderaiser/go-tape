@@ -16,15 +16,6 @@ func TestGapsBranches(t *testing.T) {
 	setOnlyName("")
 	os.Setenv("TAPE_COLLECT", collect)
 
-	ran := 0
-	CallWhenTestsEnds(func() { ran++ })
-	endsMu.Lock()
-	for _, fn := range ends {
-		fn()
-	}
-	ends = nil
-	endsMu.Unlock()
-
 	quiet := recorded()
 	quiet.at = "a_test.go:1"
 	quiet.emit(operator.Fail("x"), "", "")
@@ -47,6 +38,6 @@ func TestGapsBranches(t *testing.T) {
 	_, empty := trace(100)
 
 	Test(t, "gaps: branches", func(t *T) {
-		t.DeepEqual([]any{ran, IsOnlyTests(), empty, indent(empty), errorLine("Error: x")}, []any{1, true, "", "", "Error: x"})
+		t.DeepEqual([]any{IsOnlyTests(), empty, indent(empty), errorLine("Error: x")}, []any{true, "", "", "Error: x"})
 	})
 }

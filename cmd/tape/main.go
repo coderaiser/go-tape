@@ -267,6 +267,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	var lastCount, lastFailed, skippedCount, passedCount int
 	buildFailed := 0
+	hookCode := 0
 	var buildErrors []stream.Event
 	var packageErrors []stream.Event
 
@@ -281,6 +282,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			lastCount = e.Count
 			lastFailed = e.Failed
+		}
+		if e.Type == stream.TypeExit {
+			hookCode = max(hookCode, e.Count)
+			continue
 		}
 		if e.Type == stream.TypeBuildError {
 			buildFailed++
@@ -349,6 +354,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if lastFailed > 0 {
 		return 1
+	}
+	if hookCode != 0 {
+		return hookCode
 	}
 	if config.CheckSkipped() && skipped > 0 {
 		return 5

@@ -37,3 +37,23 @@ func TestStartReportsFailedGo(t *testing.T) {
 		t.Fatalf("expected %s, got %q", TypePackageError, types)
 	}
 }
+
+func TestStartKeepsTheExitCodeOfHooks(t *testing.T) {
+	old := execCommand
+	execCommand = func(string, ...string) *exec.Cmd {
+		return exec.Command("sh", "-c", `printf '%s\n' '{"Action":"output","Package":"p","Output":"TAPE_EXIT:3\n"}'; exit 1`)
+	}
+	defer func() { execCommand = old }()
+
+	ch, err := Start(0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := ""
+	for e := range ch {
+		types += e.Type
+	}
+	if types != TypeExit {
+		t.Fatalf("expected %s, got %q", TypeExit, types)
+	}
+}

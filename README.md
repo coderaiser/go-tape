@@ -194,7 +194,23 @@ An extension reports a named operator with `t.Operator("isThree", BuiltinOperato
 ### Run state
 
 `IsOnlyTests`, `IsSkipTests` and `IsFailTests` report the state of the test binary.
-Register callbacks with `CallWhenTestsEnds` and use `os.Exit(Main(m))` in `TestMain`.
+
+### `CallWhenTestsEnds`
+
+```go
+func TestMain(m *testing.M) {
+    CallWhenTestsEnds("TYPE_CHECK", func() int {
+        fmt.Println("tests ends without 'skip' and 'only'")
+
+        return 0
+    })
+
+    os.Exit(Main(m))
+}
+```
+
+The callback runs only when the `TYPE_CHECK` environment variable is set, and the tests of the package had no failure, `Skip` or `Only`.
+The returned number is the exit code.
 
 ## Custom formatters
 

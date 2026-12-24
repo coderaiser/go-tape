@@ -70,22 +70,16 @@ func TestGapsOperator(t *testing.T) {
 }
 
 func TestGapsState(t *testing.T) {
-	ended := false
-	before := len(ends)
-	CallWhenTestsEnds(func() { ended = true })
-	registered := len(ends) - before
-
 	recorded().Ok(false)
 	reportSkips = false
 	Test.Skip(t, "gaps: skipped", nil)
 	reportSkips = true
 
 	Test(t, "gaps: run state", func(t *T) {
-		t.DeepEqual([]any{registered, ended, IsFailTests(), IsSkipTests()}, []any{1, false, true, true})
+		t.DeepEqual([]any{IsFailTests(), IsSkipTests()}, []any{true, true})
 	})
 }
 
 func TestMain(m *testing.M) {
-	CallWhenTestsEnds(func() {})
 	os.Exit(Main(m))
 }

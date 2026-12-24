@@ -8,6 +8,7 @@ import (
 	"io"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/coderaiser/go-tape/internal/config"
@@ -24,6 +25,7 @@ const (
 	TypeBuildError   = "build-error"
 	TypePackageError = "package-error" // package failed for any non-build reason (network, panic, etc.)
 	TypeEnd          = "end"
+	TypeExit         = "exit"
 )
 
 // Event is a single typed event emitted by the stream parser.
@@ -114,6 +116,8 @@ func Start(total int, setup func(*exec.Cmd), args ...string) (<-chan Event, erro
 			switch e.Type {
 			case TypeFail, TypeUnknownFail, TypeBuildError, TypePackageError:
 				failed = true
+			case TypeExit:
+				failed = failed || e.Count != 0
 			}
 			ch <- e
 		}
@@ -176,6 +180,10 @@ type parser struct {
 func (p *parser) packageEvent(ge goEvent) {
 	switch ge.Action {
 	case "output":
+		if before, code, found := strings.Cut(ge.Output, "TAPE_EXIT:"); found {
+			p.ended(ge.Package, before, code)
+			return
+		}
 		p.packages[ge.Package] = append(p.packages[ge.Package], ge.Output)
 	case "fail":
 		raw := strings.Join(p.packages[ge.Package], "")
@@ -190,6 +198,17 @@ func (p *parser) packageEvent(ge goEvent) {
 		}
 		p.ch <- Event{Type: kind, Package: ge.Package, Output: raw}
 	}
+}
+
+func (p *parser) ended(pkg, last, code string) {
+	_, printed, _ := strings.Cut(strings.Join(p.packages[pkg], "")+last, "TAPE_ENDS:\n")
+	delete(p.packages, pkg)
+	if printed = strings.TrimRight(printed, "\n"); printed != "" {
+		p.ch <- Event{Type: TypeOutput, Package: pkg, Output: printed}
+	}
+	status, _ := strconv.Atoi(strings.TrimSpace(code))
+	p.broken[pkg] = p.broken[pkg] || status != 0
+	p.ch <- Event{Type: TypeExit, Package: pkg, Count: status}
 }
 
 func (p *parser) crashed(pkg string) {

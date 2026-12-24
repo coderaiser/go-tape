@@ -95,3 +95,22 @@ func TestGapsNested(t *testing.T) {
 		t.Equal(kinds(nested), "")
 	})
 }
+
+func TestGapsHooks(t *testing.T) {
+	line := func(output string) string {
+		return `{"Action":"output","Package":"p","Output":"` + output + `"}` + "\n"
+	}
+	fail := `{"Action":"fail","Package":"p"}` + "\n"
+	printed := events(line(`PASS\n`)+line(`TAPE_ENDS:\n`)+line(`checked\n`)+line(`TAPE_EXIT:3\n`)+fail, 0)
+	silent := events(line(`TAPE_ENDS:\n`)+line(`TAPE_EXIT:0\n`), 0)
+
+	Test(t, "stream: the output and the code of the hooks", func(t *T) {
+		t.DeepEqual(printed, []Event{
+			{Type: TypeOutput, Package: "p", Output: "checked"},
+			{Type: TypeExit, Package: "p", Count: 3},
+		})
+	})
+	Test(t, "stream: a silent hook has only the code", func(t *T) {
+		t.DeepEqual(silent, []Event{{Type: TypeExit, Package: "p"}})
+	})
+}
