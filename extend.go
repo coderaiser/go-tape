@@ -65,6 +65,7 @@ func (f ExtendFn[XT]) Skip(t *testing.T, name string, _ func(XT), _ ...Options) 
 // Only runs one subtest; all others are skipped via the onlyName guard.
 func (f ExtendFn[XT]) Only(t *testing.T, name string, fn func(XT), options ...Options) {
 	t.Helper()
+	markOnly(t, name)
 	setOnlyName(name)
 	t.Cleanup(func() { setOnlyName("") })
 	f(t, name, fn, options...)

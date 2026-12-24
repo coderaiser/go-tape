@@ -1,6 +1,7 @@
 package tape
 
 import (
+	"os"
 	"testing"
 
 	"github.com/coderaiser/go-tape/stub"
@@ -66,4 +67,25 @@ func TestGapsOperator(t *testing.T) {
 		tt.Operator("isThree", BuiltinOperators.Equal(3, 3, "should be three"))
 		t.NotOk(tt.TB().Failed())
 	})
+}
+
+func TestGapsState(t *testing.T) {
+	ended := false
+	before := len(ends)
+	CallWhenTestsEnds(func() { ended = true })
+	registered := len(ends) - before
+
+	recorded().Ok(false)
+	reportSkips = false
+	Test.Skip(t, "gaps: skipped", nil)
+	reportSkips = true
+
+	Test(t, "gaps: run state", func(t *T) {
+		t.DeepEqual([]any{registered, ended, IsFailTests(), IsSkipTests()}, []any{1, false, true, true})
+	})
+}
+
+func TestMain(m *testing.M) {
+	CallWhenTestsEnds(func() {})
+	os.Exit(Main(m))
 }

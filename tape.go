@@ -77,6 +77,7 @@ func (f TestFn) Skip(t *testing.T, name string, _ func(t *T), _ ...Options) {
 // Use as Test.Only(t, name, fn).
 func (f TestFn) Only(t *testing.T, name string, fn func(t *T), options ...Options) {
 	t.Helper()
+	markOnly(t, name)
 	setOnlyName(name)
 	t.Cleanup(func() { setOnlyName("") })
 	f(t, name, fn, options...)
@@ -84,10 +85,16 @@ func (f TestFn) Only(t *testing.T, name string, fn func(t *T), options ...Option
 
 func skipTest(t *testing.T, name string) {
 	t.Helper()
+	skippedTests.Add(1)
 	if !reportSkips {
 		return
 	}
 	t.Run(name, func(t *testing.T) { t.Skip() })
+}
+
+func markOnly(t *testing.T, name string) {
+	t.Helper()
+	onlyTests.Store(true)
 }
 
 func encode(value any) string {

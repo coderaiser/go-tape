@@ -58,6 +58,7 @@ func (tt *T) emit(r Result, at, stack string) {
 		}
 		return
 	}
+	failedTests.Add(1)
 	if at == "" {
 		at = tt.at
 	}
