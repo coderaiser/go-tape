@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,5 +46,34 @@ func TestGapsRun(t *testing.T) {
 
 	Test(t, "gaps: a crash exits 1", func(t *T) {
 		t.Equal(crashCode, 1)
+	})
+}
+
+func TestGapsExitCodes(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module broken\n\ngo 1.25.0\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "x_test.go"), []byte("package broken\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) { missing }\n"), 0o600)
+	old, _ := os.Getwd()
+	os.Chdir(dir)
+	buildCode, _, _ := output("./...")
+	badCode, _, _ := output("./nope")
+	noneCode, _, _ := output("nope*_test.go")
+	os.Chdir(old)
+	optionCode, _, message := output("--formt", "tap")
+
+	Test(t, "gaps: a build error exits 3", func(t *T) {
+		t.Equal(buildCode, 3)
+	})
+	Test(t, "gaps: a bad path exits 3", func(t *T) {
+		t.Equal(badCode, 3)
+	})
+	Test(t, "gaps: no match exits 0", func(t *T) {
+		t.Equal(noneCode, 0)
+	})
+	Test(t, "gaps: an unknown option exits 4", func(t *T) {
+		t.Equal(optionCode, 4)
+	})
+	Test(t, "gaps: an unknown option gets a hint", func(t *T) {
+		t.Match(message, "Perhaps you meant `--format`")
 	})
 }

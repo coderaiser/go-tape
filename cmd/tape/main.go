@@ -89,11 +89,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	noCheckScopes := flags.Bool("no-check-scopes", false, "do not check scope format")
 	noCheckAssertions := flags.Bool("no-check-assertions-count", false, "do not check assertion count")
 	noCheckDuplicates := flags.Bool("no-check-duplicates", false, "do not check for duplicates")
-	flags.SetOutput(stderr)
+	checkDuplicates := flags.Bool("d", false, "check duplicates")
+	checkScopes := flags.Bool("s", false, "check scopes")
+	checkAssertions := flags.Bool("a", false, "check assertions count")
+	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
-		if _, werr := fmt.Fprintf(stderr, "tape: %v\n", err); werr != nil {
-			log.Fatal(werr)
-		}
+		_, _ = fmt.Fprintln(stderr, invalidOption(flags, err))
 		return 4
 	}
 
@@ -117,31 +118,37 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	if *noCheckScopes {
-		if err := os.Setenv("TAPE_CHECK_SCOPES", "0"); err != nil {
-			_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
-			return 1
-		}
+	checks := []struct {
+		on, off bool
+		name    string
+	}{
+		{*checkScopes, *noCheckScopes, "TAPE_CHECK_SCOPES"},
+		{*checkAssertions, *noCheckAssertions, "TAPE_CHECK_ASSERTIONS_COUNT"},
+		{*checkDuplicates, *noCheckDuplicates, "TAPE_CHECK_DUPLICATES"},
 	}
-	if *noCheckAssertions {
-		if err := os.Setenv("TAPE_CHECK_ASSERTIONS_COUNT", "0"); err != nil {
-			_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
-			return 1
+	for _, check := range checks {
+		value := "1"
+		if check.off {
+			value = "0"
 		}
-	}
-	if *noCheckDuplicates {
-		previous, wasSet := os.LookupEnv("TAPE_CHECK_DUPLICATES")
-		if err := os.Setenv("TAPE_CHECK_DUPLICATES", "0"); err != nil {
-			_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
-			return 1
+		if !check.on && !check.off {
+			continue
 		}
-		defer restoreEnv("TAPE_CHECK_DUPLICATES", previous, wasSet)
+		previous, wasSet := os.LookupEnv(check.name)
+		if err := os.Setenv(check.name, value); err != nil {
+			_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
+			return 3
+		}
+		defer restoreEnv(check.name, previous, wasSet)
 	}
 
 	sel, err := resolveSelections(flags.Args())
+	if errors.Is(err, errNoFiles) {
+		return 0
+	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
-		return 2
+		return 3
 	}
 	dir := sel.dir
 
@@ -159,7 +166,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if err := tapeast.LoadExtended(dir, exclude); err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: scan Extend: %v\n", err)
-		return 1
+		return 3
 	}
 
 	total, _, err := tapeast.ScanCalls(dir, exclude)
@@ -168,13 +175,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: count tests: %v\n", err)
-		return 1
+		return 3
 	}
 
 	onlyCalls, err := tapeast.FindOnlyCalls(dir, exclude)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: scan Only: %v\n", err)
-		return 1
+		return 3
 	}
 
 	names := make([]string, len(onlyCalls))
@@ -226,7 +233,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	watched, err := watchInterrupt(isInteractive())
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
-		return 1
+		return 3
 	}
 	defer watched.close()
 
@@ -244,7 +251,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	ch, err := stream.Start(total, setup, goArgs...)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
-		return 1
+		return 3
 	}
 	d.Start()
 
@@ -287,6 +294,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// `total - lastCount` arithmetic into phantom skips.
 	skipped := skippedCount
 
+	testFailed := lastFailed
 	lastFailed += len(packageErrors)
 
 	stopped := watched.stopped.Load()
@@ -324,7 +332,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		for _, e := range buildErrors {
 			_, _ = fmt.Fprintf(stderr, "  %s:\n%s\n", e.Package, e.Output)
 		}
-		return 1
+		return 3
+	}
+	if testFailed == 0 && len(packageErrors) > 0 {
+		return 3
 	}
 	if lastFailed > 0 {
 		return 1

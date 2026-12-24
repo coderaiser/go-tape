@@ -11,7 +11,7 @@ import (
 )
 
 func TestRunUnmatchedGlob(t *testing.T) {
-	Test(t, "main: unmatched glob exits 2", func(t *T) {
+	Test(t, "main: unmatched glob exits 0", func(t *T) {
 		dir := t.TB().TempDir()
 		old, _ := os.Getwd()
 		os.Chdir(dir)
@@ -19,7 +19,7 @@ func TestRunUnmatchedGlob(t *testing.T) {
 
 		var out, errOut strings.Builder
 		code := run([]string{"nope/**/*_test.go"}, &out, &errOut)
-		t.Equal(code, 2)
+		t.Equal(code, 0)
 		t.End()
 	})
 }

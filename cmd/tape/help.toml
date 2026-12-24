@@ -15,6 +15,10 @@ desc = "use a specific output format"
 note = "default: progress-bar on a terminal (tap when piped, fail on CI)\n                               values: tap|progress-bar|short|fail|time|json-lines"
 
 [[options]]
+flag = "-s, -a, -d"
+desc = "turn on the check of scopes, assertions count, duplicates"
+
+[[options]]
 flag = "--no-check-scopes"
 desc = "do not check that messages contain scope: 'scope: message'"
 

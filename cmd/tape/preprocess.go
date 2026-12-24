@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
 )
+
+var errNoFiles = errors.New("no test files match")
 
 type coverageOpts struct {
 	enabled bool
@@ -129,7 +132,7 @@ func resolveSelections(args []string) (selection, error) {
 	}
 
 	if sawGlob && len(sel.files) == 0 {
-		return selection{}, fmt.Errorf("no test files match: %s", strings.Join(args, " "))
+		return selection{}, fmt.Errorf("%w: %s", errNoFiles, strings.Join(args, " "))
 	}
 
 	sel.dir = commonRoot(roots)
