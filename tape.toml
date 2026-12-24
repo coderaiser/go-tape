@@ -1,5 +1,4 @@
 [test]
-formatter = "progress-bar"
 exclude = ["fixture", "testdata"]
 
 [coverage]

@@ -147,6 +147,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	tcfg := tapeconfig.Load(dir)
 	exclude := tcfg.Test.Exclude
+	if *format == "" {
+		*format = tcfg.Test.Formatter
+	}
+	switch *format {
+	case "", "tap", "progress-bar", "short", "fail", "time", "json-lines", "debug":
+	default:
+		_, _ = fmt.Fprintf(stderr, "tape: unknown format: %q\n", *format)
+		return 4
+	}
+
 	if err := tapeast.LoadExtended(dir, exclude); err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: scan Extend: %v\n", err)
 		return 1

@@ -116,7 +116,6 @@ func TestLoadMalformedReturnsDefaults(t *testing.T) {
 func TestDefaultReturnsExpected(t *testing.T) {
 	Test(t, "tapeconfig: Default() returns expected values", func(t *T) {
 		var expected tapeconfig.Config
-		expected.Test.Formatter = "progress-bar"
 		expected.Test.Exclude = []string{"fixture", "testdata"}
 		expected.Coverage.Exclude = []string{"node_modules"}
 		t.DeepEqual(tapeconfig.Default(), expected)
@@ -147,7 +146,7 @@ func TestLoadNoDotFallback(t *testing.T) {
 func TestLoadMissingUsesDefault(t *testing.T) {
 	Test(t, "tapeconfig: Load returns Default when no config file present", func(t *T) {
 		cfg := tapeconfig.Load(t.TB().TempDir())
-		t.Equal(cfg.Test.Formatter, "progress-bar")
+		t.Equal(cfg.Test.Formatter, "")
 		t.End()
 	})
 }

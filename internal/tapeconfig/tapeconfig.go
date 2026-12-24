@@ -24,7 +24,6 @@ type Config struct {
 // Default returns the built-in configuration shipped with tape.
 func Default() Config {
 	cfg := Config{}
-	cfg.Test.Formatter = "progress-bar"
 	// fixture dirs hold build fixtures and intentional duplicates,
 	// they are never real test targets.
 	cfg.Test.Exclude = []string{"fixture", "testdata"}
