@@ -16,7 +16,7 @@ func New() *ShortFormatter {
 
 // Event delegates to TAPFormatter but clears ErrorStack before dispatch.
 func (f *ShortFormatter) Event(e stream.Event) string {
-	if e.Type == stream.TypeFail {
+	if e.Type == stream.TypeFail || e.Type == stream.TypeUnknownFail {
 		e.ErrorStack = ""
 	}
 	return f.TAPFormatter.Event(e)

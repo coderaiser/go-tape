@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
@@ -17,19 +18,6 @@ type OnlyCall struct {
 	Parent string // enclosing TestXxx function name
 	Name   string // name string argument
 	File   string // absolute path to the file containing the Only call
-}
-
-// Location is a file:line position for a test-name string literal.
-type Location struct {
-	File string // absolute path
-	Line int
-}
-
-// Duplicate holds a test name that appears more than once and the file/line
-// of each occurrence.
-type Duplicate struct {
-	Name      string
-	Locations []Location
 }
 
 var extended = map[string]bool{}
@@ -85,49 +73,6 @@ func CountTests(dir string, exclude []string) (int, error) {
 		return nil
 	})
 	return total, err
-}
-
-// FindDuplicates returns test names appearing more than once in dir.
-func FindDuplicates(dir string, exclude []string) ([]Duplicate, error) {
-	seen := make(map[string][]Location)
-	err := walkFilesWithPath(dir, exclude, func(path, src string) error {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, path, src, 0)
-		if err != nil {
-			return err
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			matched := isTestCall(call) ||
-				isTestMethodCall(call, "Only") ||
-				isTestMethodCall(call, "Skip")
-			if matched && len(call.Args) >= 2 {
-				if lit, ok := call.Args[1].(*ast.BasicLit); ok {
-					name := strings.Trim(lit.Value, `"`)
-					pos := fset.Position(lit.Pos())
-					seen[name] = append(seen[name], Location{
-						File: pos.Filename,
-						Line: pos.Line,
-					})
-				}
-			}
-			return true
-		})
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	var dups []Duplicate
-	for name, locs := range seen {
-		if len(locs) > 1 {
-			dups = append(dups, Duplicate{Name: name, Locations: locs})
-		}
-	}
-	return dups, nil
 }
 
 // FindOnlyCalls returns all tape.Only() calls with enclosing TestXxx name.
@@ -206,7 +151,7 @@ func FindOnlyCallsInSource(src string) ([]OnlyCall, error) {
 		}
 		if len(call.Args) >= 2 {
 			if lit, ok := call.Args[1].(*ast.BasicLit); ok {
-				name := strings.Trim(lit.Value, `"`)
+				name := literal(lit)
 				parent := parentOf(call.Pos())
 				calls = append(calls, OnlyCall{Parent: parent, Name: name})
 			}
@@ -237,12 +182,70 @@ func findCallNames(src string, _ ...string) ([]string, error) {
 			isTestMethodCall(call, "Skip")
 		if matched && len(call.Args) >= 2 {
 			if lit, ok := call.Args[1].(*ast.BasicLit); ok {
-				names = append(names, strings.Trim(lit.Value, `"`))
+				names = append(names, literal(lit))
 			}
 		}
 		return true
 	})
 	return names, nil
+}
+
+func literal(lit *ast.BasicLit) string {
+	name, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		return lit.Value
+	}
+	return name
+}
+
+func ScanCalls(dir string, exclude []string) (total int, dynamicOnly bool, err error) {
+	err = walkTestFiles(dir, exclude, func(src string) error {
+		count, dynamic, err := scanSource(src)
+		total += count
+		dynamicOnly = dynamicOnly || dynamic
+		return err
+	})
+	return total, dynamicOnly, err
+}
+
+func ScanFiles(files []string) (total int, err error) {
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			return 0, err
+		}
+		if hasBuildIgnore(string(src)) {
+			continue
+		}
+		count, _, err := scanSource(string(src))
+		if err != nil {
+			return 0, err
+		}
+		total += count
+	}
+	return total, nil
+}
+
+func scanSource(src string) (total int, dynamicOnly bool, err error) {
+	f, err := parser.ParseFile(token.NewFileSet(), "src.go", src, 0)
+	if err != nil {
+		return 0, false, err
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) < 2 {
+			return true
+		}
+		only := isTestMethodCall(call, "Only")
+		if only || isTestCall(call) || isTestMethodCall(call, "Skip") {
+			total++
+		}
+		if _, isLiteral := call.Args[1].(*ast.BasicLit); only && !isLiteral {
+			dynamicOnly = true
+		}
+		return true
+	})
+	return total, dynamicOnly, nil
 }
 
 // isTestCall reports whether call is a plain Test(...) invocation —
@@ -485,7 +488,7 @@ func FindTestsWithLocations(dir string, exclude []string) ([]TestCall, error) {
 					pos := fset.Position(lit.Pos())
 					calls = append(calls, TestCall{
 						Kind: kind,
-						Name: strings.Trim(lit.Value, `"`),
+						Name: literal(lit),
 						File: path,
 						Line: pos.Line,
 					})

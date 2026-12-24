@@ -32,7 +32,7 @@ func TestParityRun(t *testing.T) {
 	counting := runTape("-f", "tap", "./testdata/counting/...")
 
 	Test(t, "main: counting: every assertion is a test", func(t *T) {
-		t.Match(counting.out, "not ok 3 counting: two\nOnly one assertion per test allowed, looks like you have more\nok 4 counting: a/b")
+		t.Match(counting.out, "not ok 3 Only one assertion per test allowed, looks like you have more\n  ---\n    operator: fail\n")
 		t.End()
 	})
 	Test(t, "main: counting: summary", func(t *T) {

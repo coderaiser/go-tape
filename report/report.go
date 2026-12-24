@@ -25,21 +25,21 @@ import (
 func Run(r io.Reader, w io.Writer, format string, total int) error {
 	d := formatter.New(format, w, total)
 
-	var lastCount, lastFailed int
+	d.Start()
+
+	var lastCount, lastFailed, skipped int
 	for e := range stream.Parse(r, total) {
 		d.Emit(e)
-		if e.Type == stream.TypeTestEnd {
+		if e.Type == stream.TypeTestEnd && e.Skipped {
+			skipped++
+		}
+		if e.Type == stream.TypeTestEnd && !e.Skipped {
 			lastCount = e.Count
 			lastFailed = e.Failed
 		}
 	}
 
 	passedCount := lastCount - lastFailed
-	skipped := total - lastCount
-	if skipped < 0 {
-		skipped = 0
-	}
-
 	d.End(passedCount, lastFailed, skipped)
 	return nil
 }

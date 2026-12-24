@@ -1,10 +1,11 @@
 package formatter_tap
 
 import (
+	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
-	"github.com/coderaiser/go-tape/internal/diff"
 	"github.com/coderaiser/go-tape/internal/stream"
 )
 
@@ -15,63 +16,93 @@ func New() *TAPFormatter { return &TAPFormatter{} }
 
 func (f *TAPFormatter) Stop(count int) { f.stopped = count }
 
+func (f *TAPFormatter) Start() string { return "TAP version 13\n" }
+
 // Event dispatches on e.Type and returns a TAP line or block.
 func (f *TAPFormatter) Event(e stream.Event) string {
 	switch e.Type {
+	case stream.TypeTest:
+		return fmt.Sprintf("# %s\n", e.Test)
 	case stream.TypeTestEnd:
 		if e.Fail || e.Skipped || e.Empty {
 			return ""
 		}
-		return fmt.Sprintf("ok %d %s\n", e.Count, e.Test)
+		return fmt.Sprintf("ok %d %s\n", e.Count, Message(e))
 	case stream.TypeFail:
-		return f.failBlock(e.Count, e.Test, e.Operator, e.Result, e.Expected, e.Output, e.At, e.ErrorStack)
+		return Block(e, true)
 	case stream.TypeUnknownFail:
-		return fmt.Sprintf("not ok %d %s\n%s\n", e.Count, e.Test, e.Output)
+		return fmt.Sprintf("# %s\n", e.Test) + Block(e, true)
 	case stream.TypeBuildError:
 		return fmt.Sprintf("# build-error: %s\n%s\n", e.Package, e.Output)
 	case stream.TypePackageError:
 		return fmt.Sprintf("# package-error: %s\n%s\n", e.Package, e.Output)
 	case stream.TypeComment:
 		return fmt.Sprintf("# %s\n", e.Message)
+	case stream.TypeOutput:
+		return e.Output + "\n"
 	}
 	return ""
 }
 
-func (f *TAPFormatter) failBlock(count int, name, operator string, result, expected any, output, at, errorStack string) string {
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "not ok %d %s\n", count, name)
-
-	if output != "" {
-		sb.WriteString(output)
-	} else {
-		sb.WriteString("  ---\n")
-		if operator != "" {
-			fmt.Fprintf(&sb, "    operator: %s\n", operator)
-		}
-		if d := diff.Diff(expected, result); d != "" {
-			fmt.Fprintf(&sb, "      diff: |-\n")
-			for _, line := range strings.Split(strings.TrimRight(d, "\n"), "\n") {
-				fmt.Fprintf(&sb, "      %s\n", line)
-			}
-		} else {
-			if expected != nil {
-				fmt.Fprintf(&sb, "    expected: |-\n      %v\n", expected)
-			}
-			if result != nil {
-				fmt.Fprintf(&sb, "    result: |-\n      %v\n", result)
-			}
-		}
-		if at != "" {
-			fmt.Fprintf(&sb, "    %s\n", at)
-		}
-		if errorStack != "" {
-			fmt.Fprintf(&sb, "    stack: |-\n%s\n", errorStack)
-		}
-		sb.WriteString("  ...\n")
+func Message(e stream.Event) string {
+	if e.Type == stream.TypeUnknownFail || e.Message == "" {
+		return e.Test
 	}
+	return e.Message
+}
 
-	sb.WriteString("\n")
+func Block(e stream.Event, stack bool) string {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "not ok %d %s\n", e.Count, Message(e))
+	sb.WriteString("  ---\n")
+	if e.Operator != "" {
+		fmt.Fprintf(&sb, "    operator: %s\n", e.Operator)
+	}
+	switch {
+	case isDiff(e.Output):
+		sb.WriteString("      diff: |-\n")
+		writeIndented(&sb, "      ", e.Output)
+	case e.Type == stream.TypeUnknownFail && e.Output != "":
+		sb.WriteString("    output: |-\n")
+		writeIndented(&sb, "      ", e.Output)
+	case e.Output != "":
+		fmt.Fprintf(&sb, "%s\n", strings.TrimRight(e.Output, "\n"))
+	case e.Operator != "fail" && (e.Expected != nil || e.Result != nil):
+		fmt.Fprintf(&sb, "    expected: |-\n      %s\n", Value(e.Expected))
+		fmt.Fprintf(&sb, "    result: |-\n      %s\n", Value(e.Result))
+	}
+	if e.At != "" {
+		fmt.Fprintf(&sb, "    %s\n", e.At)
+	}
+	if stack && e.ErrorStack != "" {
+		sb.WriteString("    stack: |-\n")
+		writeIndented(&sb, "      ", e.ErrorStack)
+	}
+	sb.WriteString("  ...\n\n")
 	return sb.String()
+}
+
+func Value(value any) string {
+	if text, ok := value.(string); ok {
+		return text
+	}
+	b, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Sprint(value)
+	}
+	return string(b)
+}
+
+var diffLine = regexp.MustCompile("(?m)^(\x1b\\[3[12]m)?[-+] ")
+
+func isDiff(output string) bool {
+	return diffLine.MatchString(output)
+}
+
+func writeIndented(sb *strings.Builder, indent, text string) {
+	for line := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
+		sb.WriteString(indent + line + "\n")
+	}
 }
 
 // End emits the TAP summary block.

@@ -1,9 +1,9 @@
 package tape
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -69,10 +69,7 @@ type TestFn func(t *testing.T, name string, fn func(t *T))
 // test is not affected.
 func (f TestFn) Skip(t *testing.T, name string, _ func(t *T)) {
 	t.Helper()
-	if !reportSkips {
-		return
-	}
-	t.Run(name, func(t *testing.T) { t.Skip() })
+	skipTest(t, name)
 }
 
 // Only runs a single subtest, skipping all others.
@@ -84,13 +81,24 @@ func (f TestFn) Only(t *testing.T, name string, fn func(t *T)) {
 	f(t, name, fn)
 }
 
+func skipTest(t *testing.T, name string) {
+	t.Helper()
+	if !reportSkips {
+		return
+	}
+	t.Run(name, func(t *testing.T) { t.Skip() })
+}
+
+func encode(value any) string {
+	b, _ := json.Marshal(value)
+	return string(b)
+}
+
 var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 	t.Helper()
 
 	if isExcluded(name) {
-		if reportSkips {
-			t.Run(name, func(t *testing.T) { t.Skip() })
-		}
+		skipTest(t, name)
 		return
 	}
 
@@ -99,50 +107,68 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 		return
 	}
 
+	at, _ := trace(0)
+
 	t.Run(name, func(t *testing.T) {
 		t.Helper()
 
 		if counting() {
 			t.Log("TAPE_BLOCK:")
+			t.Log("TAPE_NAME:" + encode(struct {
+				Name      string `json:"name"`
+				At        string `json:"at"`
+				Duplicate bool   `json:"duplicate"`
+			}{name, at, config.CheckDuplicates()}))
 		}
 		if last {
 			t.Log("TAPE_LAST:")
 		}
 
 		tt := newT(t)
+		tt.at = at
 		done := make(chan struct{})
-		var crash, stack string
+		var crash, crashAt, stack string
 
 		go func() {
 			defer close(done)
 			defer func() {
 				if r := recover(); r != nil {
-					crash, stack = fmt.Sprint(r), string(debug.Stack())
+					crash = fmt.Sprint(r)
+					crashAt, stack = trace(0)
 				}
 			}()
 			fn(tt)
 		}()
 
+		timeout := config.Timeout()
+
 		select {
 		case <-done:
-		case <-time.After(config.Timeout()):
+		case <-time.After(timeout):
 			tt.closed.Store(true)
-			t.Fatalf("tape: test timed out after %s", config.Timeout())
+			result := operator.Fail("timeout")
+			result.At = at
+			tt.emit(result, at, "")
+			return
 		}
 
 		if crash != "" {
-			result := operator.Fail(crash)
-			result.Output = crash + "\n" + stack
-			tt.Report(result)
+			result := operator.Fail("Error: " + crash)
+			tt.emit(result, crashAt, stack)
 			return
 		}
 
 		if config.CheckEnd() && !tt.ended {
-			t.Fatal("tape: t.End() not called")
+			result := operator.Fail("t.end() not called")
+			result.At = at
+			tt.Report(result)
+			return
 		}
 
 		if message := validate(name, tt.assertions); message != "" {
-			tt.Report(operator.Fail(message))
+			result := operator.Fail(message)
+			result.At = at
+			tt.Report(result)
 		}
 	})
 }

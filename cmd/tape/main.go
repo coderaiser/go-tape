@@ -18,7 +18,6 @@ import (
 	tapeast "github.com/coderaiser/go-tape/internal/ast"
 	"github.com/coderaiser/go-tape/internal/config"
 	"github.com/coderaiser/go-tape/internal/formatter"
-	"github.com/coderaiser/go-tape/internal/formatter_tap"
 	"github.com/coderaiser/go-tape/internal/stream"
 	"github.com/coderaiser/go-tape/internal/tapeconfig"
 )
@@ -130,61 +129,42 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
+	if *noCheckDuplicates {
+		previous, wasSet := os.LookupEnv("TAPE_CHECK_DUPLICATES")
+		if err := os.Setenv("TAPE_CHECK_DUPLICATES", "0"); err != nil {
+			_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
+			return 1
+		}
+		defer restoreEnv("TAPE_CHECK_DUPLICATES", previous, wasSet)
+	}
 
 	sel, err := resolveSelections(flags.Args())
 	if err != nil {
-		if _, werr := fmt.Fprintf(stderr, "tape: %v\n", err); werr != nil {
-			log.Fatal(werr)
-		}
+		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
 		return 2
 	}
 	dir := sel.dir
 
 	tcfg := tapeconfig.Load(dir)
 	exclude := tcfg.Test.Exclude
-
 	if err := tapeast.LoadExtended(dir, exclude); err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: scan Extend: %v\n", err)
 		return 1
 	}
 
-	var dups []tapeast.Duplicate
-	if !*noCheckDuplicates && config.CheckDuplicates() {
-		var err error
-		dups, err = tapeast.FindDuplicates(dir, exclude)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "tape: scan duplicates: %v\n", err)
-			return 1
-		}
-	}
-
-	// count tests for progress bar total — from the exact glob matches
-	// when globs were given, otherwise from the scan directory
-	total := 0
-	if len(sel.files) > 0 {
-		total, err = tapeast.CountTestsInFiles(sel.files)
-	} else {
-		total, err = tapeast.CountTestsInTestFiles(dir, exclude)
+	total, _, err := tapeast.ScanCalls(dir, exclude)
+	if err == nil && len(sel.files) > 0 {
+		total, err = tapeast.ScanFiles(sel.files)
 	}
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: count tests: %v\n", err)
 		return 1
 	}
 
-	// find Only calls — restrict run if any found
 	onlyCalls, err := tapeast.FindOnlyCalls(dir, exclude)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: scan Only: %v\n", err)
 		return 1
-	}
-
-	calls, err := tapeast.FindTestsWithLocations(dir, exclude)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "tape: count tests: %v\n", err)
-		return 1
-	}
-	if len(sel.files) == 0 {
-		total = len(calls)
 	}
 
 	names := make([]string, len(onlyCalls))
@@ -208,7 +188,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	defer restoreEnv("TAPE_ONLY", previous, wasSet)
 
-	goArgs := append([]string{"test", "-json", "-v"}, sel.pkgs...)
+	goArgs := append([]string{"test", "-json", "-v", "-count=1"}, sel.pkgs...)
 
 	var coverTmp *os.File
 	if covOpts.enabled {
@@ -229,8 +209,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "[tape:debug] path:   %s\n", strings.Join(sel.pkgs, " "))
 		fmt.Fprintf(stderr, "[tape:debug] dir:    %s\n", dir)
 		fmt.Fprintf(stderr, "[tape:debug] total:  %d\n", total)
-		fmt.Fprintf(stderr, "[tape:debug] only:   %d\n", len(onlyCalls))
-		fmt.Fprintf(stderr, "[tape:debug] dups:   %d\n", len(dups))
+		fmt.Fprintf(stderr, "[tape:debug] only:   %d\n", len(names))
 		fmt.Fprintf(stderr, "[tape:debug] args:   %s\n", strings.Join(append([]string{"go"}, goArgs...), " "))
 	}
 
@@ -257,6 +236,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
 		return 1
 	}
+	d.Start()
 
 	var lastCount, lastFailed, skippedCount, passedCount int
 	buildFailed := 0
@@ -297,24 +277,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// `total - lastCount` arithmetic into phantom skips.
 	skipped := skippedCount
 
-	if len(dups) > 0 {
-		tap := formatter_tap.New()
-		for i, dup := range dups {
-			first := dup.Locations[0]
-			second := dup.Locations[1]
-			fmt.Fprint(stdout, tap.Event(stream.Event{
-				Type:     stream.TypeFail,
-				Count:    lastCount + i + 1,
-				Test:     dup.Name,
-				Message:  fmt.Sprintf("duplicate test name: %q", dup.Name),
-				Operator: "fail",
-				At: fmt.Sprintf("at %s:%d (first)\n    at %s:%d (second)",
-					first.File, first.Line, second.File, second.Line),
-				ErrorStack: fmt.Sprintf("Error: duplicate test name: %q\n    at findDuplicates (tape)", dup.Name),
-			}))
-		}
-	}
-	lastFailed += len(dups) + len(packageErrors)
+	lastFailed += len(packageErrors)
 
 	stopped := watched.stopped.Load()
 	if stopped {

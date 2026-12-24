@@ -35,7 +35,7 @@ func TestEqualSlicesSameContent(t *testing.T) {
 func TestEqualSlicesSameContentOutput(t *testing.T) {
 	Test(t, "operator: Equal emits 'values not equal, but deepEqual' for matching slices", func(t *T) {
 		result := operator.Equal([]int{1}, []int{1})
-		t.Equal(result.Output, "values not equal, but deepEqual")
+		t.Equal(result.Output, "    result: values not equal, but deepEqual")
 		t.End()
 	})
 }
@@ -51,7 +51,7 @@ func TestEqualEmptySlices(t *testing.T) {
 func TestEqualEmptySlicesOutput(t *testing.T) {
 	Test(t, "operator: Equal emits 'values not equal, but deepEqual' for two empty slices", func(t *T) {
 		result := operator.Equal([]int{}, []int{})
-		t.Equal(result.Output, "values not equal, but deepEqual")
+		t.Equal(result.Output, "    result: values not equal, but deepEqual")
 		t.End()
 	})
 }

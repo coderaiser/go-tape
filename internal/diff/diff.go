@@ -9,15 +9,6 @@ import (
 	"strings"
 )
 
-const (
-	red   = "\033[31m"
-	green = "\033[32m"
-	reset = "\033[0m"
-)
-
-// Diff returns a colorized line-diff between expected and result,
-// matching jest-diff output style: red "- expected", green "+ received".
-// Returns "" when values are deeply equal.
 func Diff(expected, result any) string {
 	if reflect.DeepEqual(expected, result) {
 		return ""
@@ -27,16 +18,14 @@ func Diff(expected, result any) string {
 	edits := buildEdits(aLines, bLines)
 
 	var sb strings.Builder
-	sb.WriteString(red + "- expected" + reset + "\n")
-	sb.WriteString(green + "+ received" + reset + "\n\n")
 	for _, e := range edits {
 		switch e.kind {
 		case opEqual:
 			sb.WriteString("  " + e.line + "\n")
 		case opDelete:
-			sb.WriteString(red + "- " + e.line + reset + "\n")
+			sb.WriteString("- " + e.line + "\n")
 		case opInsert:
-			sb.WriteString(green + "+ " + e.line + reset + "\n")
+			sb.WriteString("+ " + e.line + "\n")
 		}
 	}
 	return sb.String()
@@ -129,8 +118,8 @@ type opKind int
 
 const (
 	opEqual  opKind = iota
-	opDelete        // in expected, not in result  → red -
-	opInsert        // in result, not in expected  → green +
+	opDelete        // in expected, not in result  → "-"
+	opInsert        // in result, not in expected  → "+"
 )
 
 type edit struct {

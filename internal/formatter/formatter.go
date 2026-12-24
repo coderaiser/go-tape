@@ -30,6 +30,17 @@ type Dispatcher struct {
 	w       io.Writer
 	dir     string
 	modName string
+	color   bool
+}
+
+type starter interface {
+	Start() string
+}
+
+func (d *Dispatcher) Start() {
+	if f, ok := d.f.(starter); ok {
+		write(d.w, f.Start())
+	}
 }
 
 // DefaultName returns the format used when none is given:
@@ -45,10 +56,11 @@ func DefaultName(isTTY bool) string {
 // New returns a Dispatcher for the given format string, writer, and total
 // test count. Mirrors the old formatter.New signature so main.go barely changes.
 func New(format string, w io.Writer, total int) *Dispatcher {
-	if ci := os.Getenv("CI"); ci == "1" || ci == "true" {
-		format = "fail"
-	} else if format == "" {
+	if format == "" {
 		format = DefaultName(formatter_progress_bar.IsTerminal(os.Stdout))
+		if ci := os.Getenv("CI"); ci == "1" || ci == "true" {
+			format = "fail"
+		}
 	}
 
 	var f Formatter
@@ -69,7 +81,7 @@ func New(format string, w io.Writer, total int) *Dispatcher {
 		f = formatter_progress_bar.New(total)
 	}
 
-	d := &Dispatcher{f: f, w: w}
+	d := &Dispatcher{f: f, w: w, color: format != "json-lines" && formatter_progress_bar.IsTerminal(os.Stdout)}
 	if dir, err := os.Getwd(); err == nil {
 		d.dir = dir
 		d.modName = readModuleName(dir)
@@ -100,6 +112,9 @@ func (d *Dispatcher) Emit(e stream.Event) {
 	// resolve At → URI before dispatch
 	if e.At != "" {
 		e.At = fileLink(e.At, pkgDir(e.Package, d.modName, d.dir))
+	}
+	if d.color {
+		e.Output = colorize(e.Output)
 	}
 	write(d.w, d.f.Event(e))
 }
@@ -160,4 +175,17 @@ func write(w io.Writer, s string) {
 		return
 	}
 	_, _ = w.Write([]byte(s))
+}
+
+func colorize(output string) string {
+	lines := strings.Split(output, "\n")
+	for i, line := range lines {
+		switch {
+		case strings.HasPrefix(line, "- "):
+			lines[i] = "\033[31m" + line + "\033[0m"
+		case strings.HasPrefix(line, "+ "):
+			lines[i] = "\033[32m" + line + "\033[0m"
+		}
+	}
+	return strings.Join(lines, "\n")
 }

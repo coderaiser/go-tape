@@ -144,11 +144,10 @@ func TestHelpOutputContainsTapeCheckDuplicates(t *testing.T) {
 }
 
 func TestDuplicateAtFormatNoURIPrefix(t *testing.T) {
-	Test(t, "main: duplicate at field uses plain file:line, no file:// prefix", func(t *T) {
+	Test(t, "main: a duplicate points at the first location as supertape does", func(t *T) {
 		var out, errOut strings.Builder
 		run([]string{"./testdata/duplicates/..."}, &out, &errOut)
-		plain := regexp.MustCompile(`at .*duplicates_test\.go:\d+ \(first\)`)
-		t.Ok(plain.MatchString(out.String()) && !strings.Contains(out.String(), "file://"))
+		t.Match(out.String(), regexp.MustCompile(`not ok \d+ Duplicate at file://\S+duplicates_test\.go:\d+`))
 		t.End()
 	})
 }

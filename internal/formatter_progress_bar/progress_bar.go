@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/coderaiser/go-tape/internal/formatter_tap"
 	"github.com/coderaiser/go-tape/internal/stream"
 )
 
@@ -61,6 +62,8 @@ func New(total int) *ProgressBarFormatter {
 	}
 }
 
+func (f *ProgressBarFormatter) Start() string { return "TAP version 13\n" }
+
 func (f *ProgressBarFormatter) Stop(count int) { f.stopped = count }
 
 // Event dispatches on e.Type. Fail blocks are buffered; other types are no-ops
@@ -98,39 +101,23 @@ func (f *ProgressBarFormatter) Event(e stream.Event) string {
 		return ""
 
 	case stream.TypeFail, stream.TypeUnknownFail:
-		// buffer for flush in End
-		var sb strings.Builder
-		fmt.Fprintf(&sb, "\n# %s\n", e.Test)
-		fmt.Fprintf(&sb, "%s not ok %d %s\n", failEmoji, e.Count, e.Test)
-		sb.WriteString("  ---\n")
-		fmt.Fprintf(&sb, "    operator: %s\n", e.Operator)
-		if e.Output != "" {
-			sb.WriteString(e.Output)
-		} else {
-			fmt.Fprintf(&sb, "    expected: |-\n      %v\n", e.Expected)
-			fmt.Fprintf(&sb, "    result: |-\n      %v\n", e.Result)
-		}
-		if e.At != "" {
-			fmt.Fprintf(&sb, "    %s\n", e.At)
-		}
-		if f.stackEnv != "0" && e.ErrorStack != "" {
-			fmt.Fprintf(&sb, "    stack: |-\n%s\n", e.ErrorStack)
-		}
-		sb.WriteString("  ...\n")
-		sb.WriteString("\n")
-		f.out.WriteString(sb.String())
+		block := formatter_tap.Block(e, f.stackEnv != "0")
+		fmt.Fprintf(&f.out, "\n# %s\n%s %s", e.Test, failEmoji, block)
 		return ""
 
 	case stream.TypeBuildError:
-		f.out.WriteString(fmt.Sprintf("# build-error: %s\n%s\n", e.Package, e.Output))
+		fmt.Fprintf(&f.out, "# build-error: %s\n%s\n", e.Package, e.Output)
 		return ""
 
 	case stream.TypePackageError:
-		f.out.WriteString(fmt.Sprintf("# package-error: %s\n%s\n", e.Package, e.Output))
+		fmt.Fprintf(&f.out, "# package-error: %s\n%s\n", e.Package, e.Output)
 		return ""
 
 	case stream.TypeComment:
 		return fmt.Sprintf("# %s\n", e.Message)
+
+	case stream.TypeOutput:
+		return e.Output + "\n"
 	}
 	return ""
 }

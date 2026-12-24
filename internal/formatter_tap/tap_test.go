@@ -58,7 +58,7 @@ func TestTAPFailEventDiffMinusLine(t *testing.T) {
 		f := formatter_tap.New()
 		result := f.Event(stream.Event{
 			Type: stream.TypeFail, Test: "scope: foo", Count: 1,
-			Result: "hello", Expected: "world",
+			Result: "hello", Expected: "world", Output: "- world\n+ hello\n",
 		})
 		t.Match(result, "- world")
 		t.End()
@@ -70,7 +70,7 @@ func TestTAPFailEventDiffPlusLine(t *testing.T) {
 		f := formatter_tap.New()
 		result := f.Event(stream.Event{
 			Type: stream.TypeFail, Test: "scope: foo", Count: 1,
-			Result: "hello", Expected: "world",
+			Result: "hello", Expected: "world", Output: "- world\n+ hello\n",
 		})
 		t.Match(result, `\+ hello`)
 		t.End()
@@ -86,7 +86,7 @@ func TestTAPFailWithOutput(t *testing.T) {
 			Operator: "should equal", Result: "got", Expected: "want",
 			Output: cut,
 		})
-		t.Equal(result, "not ok 1 scope: foo\n"+cut+"\n")
+		t.Equal(result, "not ok 1 scope: foo\n  ---\n    operator: should equal\n"+cut+"  ...\n\n")
 		t.End()
 	})
 }

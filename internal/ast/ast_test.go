@@ -114,123 +114,6 @@ func TestCountTests(t *testing.T) {
 	})
 }
 
-func TestFindDuplicatesFound(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates finds duplicate names", func(t *AstT) {
-		dir := t.TB().TempDir()
-
-		writeFile(t.TB(), dir+"/foo_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestFoo(t *testing.T) {
-				Test(t, "foo: bar", func(t *Test.T) { t.Ok(true); t.End() })
-				Test(t, "foo: bar", func(t *Test.T) { t.Ok(true); t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-
-		t.Ok(len(dups) > 0)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesReturnsLocations(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates returns Duplicate with locations", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("foo_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestFoo(t *testing.T) {
-				Test(t, "foo: bar", func(t *Test.T) { t.End() })
-				Test(t, "foo: bar", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-
-		t.Ok(len(dups) == 1)
-		t.End()
-	})
-	AstTest(t, "ast: FindDuplicates locations count equals occurrences", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("foo_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestFoo(t *testing.T) {
-				Test(t, "foo: bar", func(t *Test.T) { t.End() })
-				Test(t, "foo: bar", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-
-		t.Ok(len(dups[0].Locations) == 2)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesLocationFile(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates Location.File is non-empty", func(t *AstT) {
-		dir := t.TB().TempDir()
-		writeFile(t.TB(), dir+"/a_test.go", `
-			package p
-			import "testing"
-			var Test = func(t *testing.T, name string, fn func()) {}
-			func TestA(t *testing.T) {
-				Test(t, "dup name", func() {})
-				Test(t, "dup name", func() {})
-			}
-		`)
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-		t.Ok(dups[0].Locations[0].File != "")
-		t.End()
-	})
-}
-
-func TestFindDuplicatesLocationLine(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates Location.Line is non-zero", func(t *AstT) {
-		dir := t.TB().TempDir()
-		writeFile(t.TB(), dir+"/a_test.go", `
-			package p
-			import "testing"
-			var Test = func(t *testing.T, name string, fn func()) {}
-			func TestA(t *testing.T) {
-				Test(t, "dup name", func() {})
-				Test(t, "dup name", func() {})
-			}
-		`)
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-		t.Ok(dups[0].Locations[0].Line > 0)
-		t.End()
-	})
-}
-
 func TestFindOnlyCallsDir(t *testing.T) {
 	AstTest(t, "ast: FindOnlyCalls reads all go files in dir", func(t *AstT) {
 		dir := t.TB().TempDir()
@@ -326,14 +209,6 @@ func TestFindOnlyCallsInSourceInvalid(t *testing.T) {
 func TestCountTestsMissingDir(t *testing.T) {
 	AstTest(t, "ast: CountTests errors on missing dir", func(t *AstT) {
 		_, err := tapeast.CountTests("nonexistent", nil)
-		t.Ok(err)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesMissingDir(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates errors on missing dir", func(t *AstT) {
-		_, err := tapeast.FindDuplicates("nonexistent", nil)
 		t.Ok(err)
 		t.End()
 	})
@@ -438,20 +313,6 @@ func TestCountTestsInvalidGo(t *testing.T) {
 		`)
 
 		_, err := tapeast.CountTests(dir, nil)
-		t.Ok(err)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesInvalidGo(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates errors on invalid Go source", func(t *AstT) {
-		dir := t.TB().TempDir()
-
-		writeFile(t.TB(), dir+"/bad.go", `
-			not go code {{{{
-		`)
-
-		_, err := tapeast.FindDuplicates(dir, nil)
 		t.Ok(err)
 		t.End()
 	})
@@ -641,108 +502,6 @@ func TestFindOnlyCallsRecursive(t *testing.T) {
 		}
 
 		t.DeepEqual(calls, expected)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesRecursive(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates finds duplicates in subdirectories", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("root_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestRoot(t *testing.T) {
-				Test(t, "duplicate: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		fixture("sub/sub_test.go", `
-			package sub
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestSub(t *testing.T) {
-				Test(t, "duplicate: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-
-		t.Ok(len(dups) == 1)
-		t.End()
-	})
-	AstTest(t, "ast: FindDuplicates recursive returns correct name", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("root_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestRoot(t *testing.T) {
-				Test(t, "duplicate: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		fixture("sub/sub_test.go", `
-			package sub
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestSub(t *testing.T) {
-				Test(t, "duplicate: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-
-		t.Ok(dups[0].Name == "duplicate: name")
-		t.End()
-	})
-	AstTest(t, "ast: FindDuplicates recursive returns two locations", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("root_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestRoot(t *testing.T) {
-				Test(t, "duplicate: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		fixture("sub/sub_test.go", `
-			package sub
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestSub(t *testing.T) {
-				Test(t, "duplicate: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-
-		t.Ok(len(dups[0].Locations) == 2)
 		t.End()
 	})
 }
@@ -1133,41 +892,6 @@ func TestCountTestsInTestFilesDoesNotSkipNonExcludedDirs(t *testing.T) {
 			t.TB().Fatal(err)
 		}
 		t.Equal(n, 2)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesSkipsExcludedDirs(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates skips excluded dirs", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("root_test.go", `
-			package foo
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestRoot(t *testing.T) {
-				Test(t, "same: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		fixture("fixture/fixture_test.go", `
-			package fixture
-
-			import Test "github.com/coderaiser/go-tape"
-			import "testing"
-
-			func TestFixture(t *testing.T) {
-				Test(t, "same: name", func(t *Test.T) { t.End() })
-			}
-		`)
-
-		dups, err := tapeast.FindDuplicates(dir, []string{"fixture"})
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-		t.Equal(len(dups), 0)
 		t.End()
 	})
 }
@@ -1592,40 +1316,6 @@ func TestCountTestsSkipsExcludedDirs(t *testing.T) {
 			t.TB().Fatal(err)
 		}
 		t.Equal(n, 1)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesSkipsNonGoFiles(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates ignores non-.go files", func(t *AstT) {
-		dir, fixture := Fixture(t.TB())
-
-		fixture("a.go", `
-			package foo
-			import Test "github.com/coderaiser/go-tape"
-			func TestFoo(t *testing.T) {
-				Test(t, "foo: one", func(t *Test.T) { t.End() })
-			}
-		`)
-		fixture("notes.txt", "this is not go source")
-
-		dups, err := tapeast.FindDuplicates(dir, nil)
-		if err != nil {
-			t.TB().Fatal(err)
-		}
-		t.Equal(len(dups), 0)
-		t.End()
-	})
-}
-
-func TestFindDuplicatesReadFileError(t *testing.T) {
-	AstTest(t, "ast: FindDuplicates errors when a .go file cannot be read", func(t *AstT) {
-		dir, _ := Fixture(t.TB())
-		if err := os.Symlink("/nonexistent", filepath.Join(dir, "broken.go")); err != nil {
-			t.TB().Fatal(err)
-		}
-		_, err := tapeast.FindDuplicates(dir, nil)
-		t.Ok(err)
 		t.End()
 	})
 }

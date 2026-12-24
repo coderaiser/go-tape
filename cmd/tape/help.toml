@@ -71,3 +71,7 @@ desc = "set to 1 to exit with error when skipped tests exist (default: 0)"
 [[env]]
 name = "TAPE_CHECK_DUPLICATES"
 desc = "set to 0 to disable duplicate message check (default: 1)"
+
+[[env]]
+name = "TAPE_CHECK_END"
+desc = "set to 1 to require t.End()"

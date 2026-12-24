@@ -19,9 +19,11 @@ func New() *FailFormatter {
 
 func (f *FailFormatter) Event(e stream.Event) string {
 	switch e.Type {
+	case stream.TypeTest:
+		return ""
 	case stream.TypeTestEnd:
 		return ""
-	case stream.TypeFail, stream.TypeUnknownFail:
+	case stream.TypeFail:
 		return fmt.Sprintf("# %s\n", e.Test) + f.TAPFormatter.Event(e)
 	default:
 		return f.TAPFormatter.Event(e)

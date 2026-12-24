@@ -123,11 +123,12 @@ func TestStreamPassEventCounts(t *testing.T) {
 		))
 		events := collect(Parse(r, 1))
 		t.DeepEqual(events[0], Event{
-			Type:   TypeTestEnd,
-			Test:   testName,
-			Count:  1,
-			Total:  1,
-			Failed: 0,
+			Type:    TypeTestEnd,
+			Test:    testName,
+			Message: testName,
+			Count:   1,
+			Total:   1,
+			Failed:  0,
 		})
 		t.End()
 	})
@@ -201,6 +202,7 @@ func TestStreamFailEventFields(t *testing.T) {
 			Result:   float64(2), // JSON numbers decode as float64
 			Expected: float64(1),
 			Output:   "",
+			Package:  pkg,
 		})
 		t.End()
 	})
@@ -256,6 +258,7 @@ func TestStreamFailPrefixedTAPELine(t *testing.T) {
 			Result:   float64(2),
 			Expected: float64(1),
 			At:       "foo_test.go:12",
+			Package:  pkg,
 		})
 		t.End()
 	})

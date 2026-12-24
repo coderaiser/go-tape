@@ -26,16 +26,16 @@ type Operators struct {
 
 // BuiltinOperators is the canonical instance passed to extension factories.
 var BuiltinOperators = Operators{
-	Equal:        func(result, expected any) Result { return operator.Equal(result, expected) },
-	NotEqual:     func(result, expected any) Result { return operator.NotEqual(result, expected) },
-	DeepEqual:    func(result, expected any) Result { return operator.DeepEqual(result, expected) },
-	NotDeepEqual: func(result, expected any) Result { return operator.NotDeepEqual(result, expected) },
-	Ok:           func(result any) Result { return operator.Ok(result) },
-	NotOk:        func(result any) Result { return operator.NotOk(result) },
-	Match:        func(result string, pattern any) Result { return operator.Match(result, pattern) },
-	NotMatch:     func(result string, pattern any) Result { return operator.NotMatch(result, pattern) },
-	Pass:         func(message string) Result { return operator.Pass(message) },
-	Fail:         func(message string) Result { return operator.Fail(message) },
+	Equal:        operator.Equal,
+	NotEqual:     operator.NotEqual,
+	DeepEqual:    operator.DeepEqual,
+	NotDeepEqual: operator.NotDeepEqual,
+	Ok:           operator.Ok,
+	NotOk:        operator.NotOk,
+	Match:        operator.Match,
+	NotMatch:     operator.NotMatch,
+	Pass:         operator.Pass,
+	Fail:         operator.Fail,
 }
 
 // ExtendFn[XT] is the return type of Extend. Being a named type allows
@@ -47,10 +47,7 @@ type ExtendFn[XT any] func(t *testing.T, name string, fn func(XT))
 // the run reports `# skip N`.
 func (f ExtendFn[XT]) Skip(t *testing.T, name string, _ func(XT)) {
 	t.Helper()
-	if !reportSkips {
-		return
-	}
-	t.Run(name, func(t *testing.T) { t.Skip() })
+	skipTest(t, name)
 }
 
 // Only runs one subtest; all others are skipped via the onlyName guard.
@@ -64,6 +61,7 @@ func (f ExtendFn[XT]) Only(t *testing.T, name string, fn func(XT)) {
 // Extend creates a test function that passes an extended T to fn.
 func Extend[XT any](factory func(*T) XT) ExtendFn[XT] {
 	return ExtendFn[XT](func(t *testing.T, name string, fn func(XT)) {
+		t.Helper()
 		Test(t, name, func(base *T) {
 			fn(factory(base))
 		})

@@ -91,14 +91,12 @@ func TestNewEmptyFormatDefaultsToProgressBar(t *testing.T) {
 	})
 }
 
-// TestNewCIForcesFail verifies that CI=1 forces the fail formatter even
-// when "tap" is requested.
 func TestNewCIForcesFail(t *testing.T) {
 	Test(t, "formatter: CI=1 forces fail format", func(t *T) {
 		t.TB().Setenv("CI", "1")
 		t.TB().Setenv("TAPE_PROGRESS_BAR", "0")
 		var buf strings.Builder
-		d := New("tap", &buf, 1)
+		d := New("", &buf, 1)
 		d.Emit(stream.Event{Type: stream.TypeTestEnd, Test: "scope: x", Count: 1, Total: 1})
 		d.Emit(stream.Event{Type: stream.TypeFail, Test: "scope: x", Message: "m", Operator: "op"})
 		t.Match(buf.String(), "# scope: x")
@@ -111,7 +109,7 @@ func TestNewCITrueForcesFail(t *testing.T) {
 		t.TB().Setenv("CI", "true")
 		t.TB().Setenv("TAPE_PROGRESS_BAR", "0")
 		var buf strings.Builder
-		d := New("tap", &buf, 1)
+		d := New("", &buf, 1)
 		d.Emit(stream.Event{Type: stream.TypeTestEnd, Test: "scope: x", Count: 1, Total: 1})
 		d.Emit(stream.Event{Type: stream.TypeFail, Test: "scope: x", Message: "m", Operator: "op"})
 		t.Match(buf.String(), "# scope: x")
@@ -140,7 +138,7 @@ func TestEmitFail(t *testing.T) {
 			Message: "should equal", Operator: "should equal",
 			Result: "got", Expected: "want",
 		})
-		t.Match(buf.String(), "not ok 1 scope: x")
+		t.Match(buf.String(), "not ok 1 should equal")
 		t.End()
 	})
 }

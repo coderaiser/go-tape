@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -16,6 +17,7 @@ type T struct {
 	ended      bool
 	assertions int
 	closed     atomic.Bool
+	at         string
 }
 
 func newT(t *testing.T) *T { return &T{t: t} }
@@ -39,26 +41,45 @@ func (tt *T) Report(r Result) {
 	if tt.closed.Load() {
 		return
 	}
-	if r.Ok && counting() {
-		tt.t.Log("TAPE_OK:")
+	at, stack := r.At, ""
+	if !r.Ok && at == "" {
+		at, stack = trace(0)
 	}
-	if !r.Ok {
-		b, _ := json.Marshal(struct {
-			Message  string `json:"message"`
-			Operator string `json:"operator"`
-			Result   any    `json:"result"`
-			Expected any    `json:"expected"`
-			Output   string `json:"output"`
-		}{
-			Message:  r.Message,
-			Operator: r.Operator,
-			Result:   printable(r.Result),
-			Expected: printable(r.Expected),
-			Output:   r.Output,
-		})
-		tt.t.Log("TAPE:" + string(b)) // structured sentinel — for stream parser
-		tt.t.Fail()                   // marks test failed — no freeform text
+	tt.emit(r, at, stack)
+}
+
+func (tt *T) emit(r Result, at, stack string) {
+	tt.t.Helper()
+	if r.Ok {
+		if counting() {
+			tt.sentinel("TAPE_OK:", struct {
+				Message string `json:"message"`
+			}{r.Message})
+		}
+		return
 	}
+	if at == "" {
+		at = tt.at
+	}
+	if stack == "" && at != "" {
+		stack = "at " + at
+	}
+	tt.sentinel("TAPE:", struct {
+		Message  string `json:"message"`
+		Operator string `json:"operator"`
+		Result   any    `json:"result"`
+		Expected any    `json:"expected"`
+		Output   string `json:"output"`
+		At       string `json:"at"`
+		Stack    string `json:"stack"`
+	}{r.Message, r.Operator, printable(r.Result), printable(r.Expected), r.Output, at, errorLine(r.Message) + "\n" + indent(stack)})
+	tt.t.Fail()
+}
+
+func (tt *T) sentinel(prefix string, payload any) {
+	tt.t.Helper()
+	b, _ := json.Marshal(payload)
+	tt.t.Log(prefix + string(b))
 }
 
 func counting() bool {
@@ -96,6 +117,7 @@ func (tt *T) ReportCustom(ok bool, operatorName, output string, got, expected an
 	tt.Report(Result{
 		Ok:       ok,
 		Message:  operatorName,
+		Operator: operatorName,
 		Result:   got,
 		Expected: expected,
 		Output:   output,
@@ -213,7 +235,12 @@ func (tt *T) Fail(message any) {
 // Comment prints a TAP comment without counting as an assertion.
 func (tt *T) Comment(message string) {
 	tt.t.Helper()
-	tt.t.Log("#", message)
+	for line := range strings.SplitSeq(strings.TrimSpace(message), "\n") {
+		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "#"))
+		tt.sentinel("TAPE_COMMENT:", struct {
+			Message string `json:"message"`
+		}{line})
+	}
 }
 
 // End marks the test as intentionally complete.
