@@ -4,7 +4,6 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
-	"testing"
 )
 
 var (
@@ -34,7 +33,7 @@ func CallWhenTestsEnds(fn func()) {
 	ends = append(ends, fn)
 }
 
-func Main(m *testing.M) int {
+func Main(m interface{ Run() int }) int {
 	code := m.Run()
 	endsMu.Lock()
 	defer endsMu.Unlock()
