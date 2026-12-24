@@ -89,7 +89,7 @@ func TestGapsTotalOfLoop(t *testing.T) {
 	_, lines, _ := output("-f", "json-lines", "./testdata/loop")
 
 	Test(t, "gaps: the total counts each name of a loop", func(t *T) {
-		t.Match(lines, `"total":6`)
+		t.Match(lines, `"total":5`)
 	})
 }
 

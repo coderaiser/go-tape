@@ -38,14 +38,14 @@ func TestScan(t *testing.T) {
 	_, invalid := tapeast.ScanFiles([]string{bad})
 	_, _, invalidDir := tapeast.ScanCalls(filepath.Dir(bad), nil)
 
-	Test(t, "ast: scan counts every call", func(t *T) {
-		t.Equal(total, 3)
+	Test(t, "ast: scan counts each call that runs", func(t *T) {
+		t.Equal(total, 2)
 	})
 	Test(t, "ast: scan sees a dynamic only", func(t *T) {
 		t.Ok(dynamic)
 	})
 	Test(t, "ast: scan files skips ignored", func(t *T) {
-		t.Equal(files, 3)
+		t.Equal(files, 2)
 	})
 	Test(t, "ast: scan errors", func(t *T) {
 		t.DeepEqual([]bool{missing != nil, invalid != nil, invalidDir != nil}, []bool{true, true, true})

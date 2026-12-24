@@ -268,7 +268,7 @@ func HasDynamicNames(dir string, exclude []string) (dynamic bool, err error) {
 }
 
 func isRunCall(call *ast.CallExpr) bool {
-	return len(call.Args) >= 2 && (isTestCall(call) || isTestMethodCall(call, "Only") || isTestMethodCall(call, "Skip"))
+	return len(call.Args) >= 2 && (isTestCall(call) || isTestMethodCall(call, "Only"))
 }
 
 func isLiteralName(call *ast.CallExpr) bool {
