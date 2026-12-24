@@ -1,3 +1,9 @@
+2026.12.24, v1.5.2
+
+fix:
+- faac9a5 tape: CallWhenTestsEnds behaves like supertape
+- a9cbd2c tape: count each test of names built in loops
+
 2026.12.24, v1.5.1
 
 fix:
