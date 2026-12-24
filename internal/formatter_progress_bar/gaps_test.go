@@ -28,3 +28,14 @@ func TestGaps(t *testing.T) {
 		t.Match(end, "# tests 9")
 	})
 }
+
+func TestGapsSilence(t *testing.T) {
+	t.Setenv("TAPE_PROGRESS_BAR", "1")
+	f := formatter_progress_bar.New(1)
+	f.Silence("0")
+	output := f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "a", Count: 1, Total: 1})
+
+	Test(t, "formatter-progress-bar: a silent bar writes nothing", func(t *T) {
+		t.Equal(output, "")
+	})
+}
