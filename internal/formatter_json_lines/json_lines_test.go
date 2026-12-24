@@ -9,10 +9,10 @@ import (
 )
 
 func TestJLTestEnd(t *testing.T) {
-	Test(t, "formatter-json-lines: test-end event has type field", func(t *T) {
+	Test(t, "formatter-json-lines: test line has the test name", func(t *T) {
 		f := formatter_json_lines.New(10)
 		result := f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
-		t.Match(result, `"type":"test-end"`)
+		t.Match(result, `"test":"scope: foo"`)
 		t.End()
 	})
 }
@@ -27,13 +27,13 @@ func TestJLTestEndCount(t *testing.T) {
 }
 
 func TestJLFail(t *testing.T) {
-	Test(t, "formatter-json-lines: fail event has type field", func(t *T) {
+	Test(t, "formatter-json-lines: failure has the operator", func(t *T) {
 		f := formatter_json_lines.New(10)
-		result := f.Event(stream.Event{
+		f.Event(stream.Event{
 			Type: stream.TypeFail, Test: "scope: foo", Count: 1,
 			Operator: "Equal", Result: "got", Expected: "want",
 		})
-		t.Match(result, `"type":"fail"`)
+		t.Match(f.End(0, 1, 0), `"operator":"Equal","result":"got","expected":"want"`)
 		t.End()
 	})
 }
@@ -41,17 +41,17 @@ func TestJLFail(t *testing.T) {
 func TestJLFailTest(t *testing.T) {
 	Test(t, "formatter-json-lines: fail event has test name", func(t *T) {
 		f := formatter_json_lines.New(10)
-		result := f.Event(stream.Event{Type: stream.TypeFail, Test: "scope: foo", Count: 1})
-		t.Match(result, `"test":"scope: foo"`)
+		f.Event(stream.Event{Type: stream.TypeFail, Test: "scope: foo", Count: 1})
+		t.Match(f.End(0, 1, 0), `"test":"scope: foo"`)
 		t.End()
 	})
 }
 
 func TestJLBuildError(t *testing.T) {
-	Test(t, "formatter-json-lines: build-error event has type field", func(t *T) {
+	Test(t, "formatter-json-lines: build error is a failure", func(t *T) {
 		f := formatter_json_lines.New(0)
-		result := f.Event(stream.Event{Type: stream.TypeBuildError, Package: "example.com/foo", Output: "err\n"})
-		t.Match(result, `"type":"build-error"`)
+		f.Event(stream.Event{Type: stream.TypeBuildError, Package: "example.com/foo", Output: "err\n"})
+		t.Match(f.End(0, 1, 0), `"message":"build-error"`)
 		t.End()
 	})
 }
@@ -75,10 +75,10 @@ func TestJLEndFailed(t *testing.T) {
 }
 
 func TestJLEndType(t *testing.T) {
-	Test(t, "formatter-json-lines: End has type end", func(t *T) {
+	Test(t, "formatter-json-lines: End has the count", func(t *T) {
 		f := formatter_json_lines.New(10)
 		result := f.End(5, 0, 0)
-		t.Match(result, `"type":"end"`)
+		t.Match(result, `"count":5`)
 		t.End()
 	})
 }

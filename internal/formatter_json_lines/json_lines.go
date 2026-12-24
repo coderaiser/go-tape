@@ -2,14 +2,17 @@ package formatter_json_lines
 
 import (
 	"encoding/json"
+	"os"
+	"strings"
 
+	"github.com/coderaiser/go-tape/internal/formatter_tap"
 	"github.com/coderaiser/go-tape/internal/stream"
 )
 
-// JSONLinesFormatter emits one JSON object per event.
 type JSONLinesFormatter struct {
-	total   int
-	stopped int
+	total    int
+	stopped  int
+	failures strings.Builder
 }
 
 func New(total int) *JSONLinesFormatter {
@@ -18,24 +21,66 @@ func New(total int) *JSONLinesFormatter {
 
 func (f *JSONLinesFormatter) Stop(count int) { f.stopped = count }
 
-// Event marshals the stream.Event directly — the schema is already json-lines.
-func (f *JSONLinesFormatter) Event(e stream.Event) string {
-	b, _ := json.Marshal(e)
+type testLine struct {
+	Count  int    `json:"count"`
+	Total  int    `json:"total"`
+	Failed int    `json:"failed"`
+	Test   string `json:"test"`
+}
+
+type failLine struct {
+	Test       string `json:"test"`
+	At         string `json:"at"`
+	Count      int    `json:"count"`
+	Message    string `json:"message"`
+	Operator   string `json:"operator"`
+	Result     string `json:"result"`
+	Expected   string `json:"expected"`
+	ErrorStack string `json:"errorStack"`
+	Output     string `json:"output"`
+}
+
+type endLine struct {
+	Count   int `json:"count"`
+	Passed  int `json:"passed"`
+	Failed  int `json:"failed"`
+	Skipped int `json:"skipped"`
+}
+
+func line(value any) string {
+	b, _ := json.Marshal(value)
 	return string(b) + "\n"
 }
 
-// End emits the final summary object.
+func (f *JSONLinesFormatter) Event(e stream.Event) string {
+	switch e.Type {
+	case stream.TypeTestEnd:
+		if e.Skipped || os.Getenv("TAPE_JSON_LINES_FAIL") != "" {
+			return ""
+		}
+		return line(testLine{e.Count, max(f.total, e.Count), e.Failed, e.Test})
+	case stream.TypeFail, stream.TypeUnknownFail:
+		f.failures.WriteString(line(failLine{
+			Test:       e.Test,
+			At:         e.At,
+			Count:      e.Count,
+			Message:    formatter_tap.Message(e),
+			Operator:   e.Operator,
+			Result:     formatter_tap.Value(e.Result),
+			Expected:   formatter_tap.Value(e.Expected),
+			ErrorStack: e.ErrorStack,
+			Output:     e.Output,
+		}))
+	case stream.TypeBuildError, stream.TypePackageError:
+		f.failures.WriteString(line(failLine{Test: e.Package, Message: e.Type, Operator: "fail", Output: e.Output}))
+	}
+	return ""
+}
+
 func (f *JSONLinesFormatter) End(passed, failed, skipped int) string {
 	count := passed + failed
 	if f.stopped > 0 {
 		count = f.stopped
 	}
-	b, _ := json.Marshal(map[string]any{
-		"type":    stream.TypeEnd,
-		"count":   count,
-		"passed":  passed,
-		"failed":  failed,
-		"skipped": skipped,
-	})
-	return string(b) + "\n"
+	return f.failures.String() + line(endLine{count, passed, failed, skipped})
 }

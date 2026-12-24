@@ -97,5 +97,9 @@ name = "TAPE_TIME_CLOCK"
 desc = "clock emoji of the time formatter"
 
 [[env]]
+name = "TAPE_JSON_LINES_FAIL"
+desc = "set to 1 to print only failures and the summary in json-lines"
+
+[[env]]
 name = "TAPE_CHECK_END"
 desc = "set to 1 to require t.End()"

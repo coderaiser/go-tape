@@ -22,9 +22,18 @@ func rendered(format string) string {
 
 func TestGapsFormats(t *testing.T) {
 	t.Setenv("CI", "1")
+	lines := rendered("json-lines")
 	short := rendered("short")
+	t.Setenv("TAPE_JSON_LINES_FAIL", "1")
+	onlyFailures := rendered("json-lines")
+
+	Test(t, "formatter: CI does not override -f", func(t *T) {
+		t.Match(lines, `"errorStack":"Error: should equal"`)
+	})
 	Test(t, "formatter: short has no stack", func(t *T) {
 		t.NotMatch(short, "stack:")
 	})
-
+	Test(t, "formatter: TAPE_JSON_LINES_FAIL drops the test lines", func(t *T) {
+		t.NotMatch(onlyFailures, `"total"`)
+	})
 }
