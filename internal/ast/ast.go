@@ -372,7 +372,7 @@ func hasBuildIgnore(src string) bool {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.ParseComments)
 	if err != nil {
-		// unparseable — fall back to string search on first 512 bytes
+		// unparsable — fall back to string search on first 512 bytes
 		if len(src) > 512 {
 			src = src[:512]
 		}
