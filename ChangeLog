@@ -1,3 +1,29 @@
+2026.12.24, v1.5.0
+
+fix:
+- cfceeca tape: only with a name from a variable
+- 5175896 formatter: json-lines: schema of supertape
+- 663f84c formatter: time and progress bar limits
+- 4fc97b5 tape: exit codes and options of supertape
+- b135a2c tapeconfig: use formatter as the default format
+- ec92909 tape: report tests like supertape
+- 0a2a3fd progress bar: do not leave lines in a narrow terminal
+- 178d736 tape: skip
+- ffc6c5d progress
+- e702f1a skipped
+- d624651 tape: only call in permanent test restricted the suite
+- 2f075e7 tape: only call in permanent test restricted the suite
+- a48a8a5 tapeconfig: exclude testdata from scans
+
+feature:
+- 811eea9 formatter: custom formatters from PATH
+- c862c92 tape: run state and CallWhenTestsEnds
+- 1e41a73 tape: stub operators
+- 765f182 tape: messages, named operators and options of one test
+- 662db2c tape: behave like supertape
+- 205a29b formatter: default to progress-bar on tty
+- 1cd4481 tape: resolve glob arguments to package dirs
+
 2026.08.22, v1.4.0
 
 fix:
