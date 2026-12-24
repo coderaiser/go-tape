@@ -13,6 +13,7 @@ func TestOptions(t *testing.T) {
 	flags.Bool("d", false, "")
 	short := invalidOption(flags, errors.New("flag provided but not defined: -e"))
 	other := invalidOption(flags, errors.New("bad value"))
+	_, err := collectOnly([]string{"./nope"})
 
 	Test(t, "main: a short option gets a short hint", func(t *T) {
 		t.Equal(short, "Invalid option `-e`. Perhaps you meant `-d`")
@@ -20,5 +21,7 @@ func TestOptions(t *testing.T) {
 	Test(t, "main: another parse error is kept", func(t *T) {
 		t.Equal(other, "tape: bad value")
 	})
-
+	Test(t, "main: a failed collect is an error", func(t *T) {
+		t.Ok(err != nil)
+	})
 }

@@ -169,7 +169,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 3
 	}
 
-	total, _, err := tapeast.ScanCalls(dir, exclude)
+	total, dynamicOnly, err := tapeast.ScanCalls(dir, exclude)
 	if err == nil && len(sel.files) > 0 {
 		total, err = tapeast.ScanFiles(sel.files)
 	}
@@ -187,6 +187,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	names := make([]string, len(onlyCalls))
 	for i, c := range onlyCalls {
 		names[i] = c.Name
+	}
+	if dynamicOnly {
+		names, err = collectOnly(sel.pkgs)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "tape: collect Only: %v\n", err)
+			return 3
+		}
 	}
 	if len(names) > 0 {
 		total = len(names)

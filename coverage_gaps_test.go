@@ -1,6 +1,7 @@
 package tape
 
 import (
+	"os"
 	"testing"
 
 	"github.com/coderaiser/go-tape/internal/operator"
@@ -8,7 +9,12 @@ import (
 )
 
 func TestGapsBranches(t *testing.T) {
-	onlyTests.Store(true)
+	collect := os.Getenv("TAPE_COLLECT")
+	os.Setenv("TAPE_COLLECT", "1")
+	only := Test.Only
+	only(t, "gaps: collected", nil)
+	setOnlyName("")
+	os.Setenv("TAPE_COLLECT", collect)
 
 	ran := 0
 	CallWhenTestsEnds(func() { ran++ })

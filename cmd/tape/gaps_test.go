@@ -24,6 +24,7 @@ func TestGapsRun(t *testing.T) {
 	_, gaps, _ := output("-f", "tap", "./testdata/gaps/...")
 	_, lines, _ := output("-f", "json-lines", "./testdata/gaps/...")
 	crashCode, crash, _ := output("-f", "tap", "./testdata/crash/...")
+	onlyCode, only, _ := output("-f", "tap", "./testdata/dynamiconly/...")
 
 	expect := func(name, actual, part string) {
 		Test(t, name, func(t *T) {
@@ -45,9 +46,13 @@ func TestGapsRun(t *testing.T) {
 	expect("gaps: a timeout is a failure", gaps, "timeout")
 	expect("gaps: json-lines has the summary of supertape", lines, `"passed":`)
 	expect("gaps: a crash of the binary is a failure", crash, "panic: in a goroutine")
+	expect("gaps: only with a variable filters the run", only, "# pass 1")
 
 	Test(t, "gaps: a crash exits 1", func(t *T) {
 		t.Equal(crashCode, 1)
+	})
+	Test(t, "gaps: only with a variable exits 0", func(t *T) {
+		t.Equal(onlyCode, 0)
 	})
 }
 

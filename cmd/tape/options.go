@@ -1,8 +1,14 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
+	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -49,4 +55,28 @@ func distance(a, b string) int {
 		}
 	}
 	return row[len(b)]
+}
+
+func collectOnly(pkgs []string) ([]string, error) {
+	cmd := exec.Command("go", append([]string{"test", "-json", "-v", "-count=1"}, pkgs...)...)
+	cmd.Env = append(os.Environ(), "TAPE_COLLECT=1")
+	out, runErr := cmd.Output()
+	var names []string
+	scanner := bufio.NewScanner(bytes.NewReader(out))
+	scanner.Buffer(make([]byte, 64*1024), 64*1024*1024)
+	for scanner.Scan() {
+		var event struct{ Output string }
+		if json.Unmarshal(scanner.Bytes(), &event) != nil {
+			continue
+		}
+		_, payload, found := strings.Cut(event.Output, "TAPE_ONLY_NAME:")
+		var name string
+		if found && json.Unmarshal([]byte(strings.TrimSpace(payload)), &name) == nil && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return nil, runErr
+	}
+	return names, nil
 }

@@ -86,7 +86,7 @@ func (f TestFn) Only(t *testing.T, name string, fn func(t *T), options ...Option
 func skipTest(t *testing.T, name string) {
 	t.Helper()
 	skippedTests.Add(1)
-	if !reportSkips {
+	if !reportSkips || collecting() {
 		return
 	}
 	t.Run(name, func(t *testing.T) { t.Skip() })
@@ -95,6 +95,13 @@ func skipTest(t *testing.T, name string) {
 func markOnly(t *testing.T, name string) {
 	t.Helper()
 	onlyTests.Store(true)
+	if collecting() {
+		t.Log("TAPE_ONLY_NAME:" + encode(name))
+	}
+}
+
+func collecting() bool {
+	return os.Getenv("TAPE_COLLECT") == "1"
 }
 
 func encode(value any) string {
@@ -104,6 +111,10 @@ func encode(value any) string {
 
 var Test TestFn = func(t *testing.T, name string, fn func(t *T), options ...Options) {
 	t.Helper()
+
+	if collecting() {
+		return
+	}
 
 	if isExcluded(name) {
 		skipTest(t, name)
