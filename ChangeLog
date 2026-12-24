@@ -1,3 +1,8 @@
+2026.12.24, v1.5.1
+
+fix:
+- 8c69f90 tape: progress bar min test fails on CI
+
 2026.12.24, v1.5.0
 
 fix:
