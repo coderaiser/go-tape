@@ -2,6 +2,9 @@ package tape
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
+	"sync/atomic"
 	"testing"
 
 	"github.com/coderaiser/go-tape/internal/operator"
@@ -9,8 +12,10 @@ import (
 
 // T wraps *testing.T with supertape-compatible assertions.
 type T struct {
-	t     *testing.T
-	ended bool
+	t          *testing.T
+	ended      bool
+	assertions int
+	closed     atomic.Bool
 }
 
 func newT(t *testing.T) *T { return &T{t: t} }
@@ -31,6 +36,12 @@ func (tt *T) Setenv(key, value string) {
 // Report records a Result, marking pass or fail on the underlying test.
 func (tt *T) Report(r Result) {
 	tt.t.Helper()
+	if tt.closed.Load() {
+		return
+	}
+	if r.Ok && counting() {
+		tt.t.Log("TAPE_OK:")
+	}
 	if !r.Ok {
 		b, _ := json.Marshal(struct {
 			Message  string `json:"message"`
@@ -41,8 +52,8 @@ func (tt *T) Report(r Result) {
 		}{
 			Message:  r.Message,
 			Operator: r.Operator,
-			Result:   r.Result,
-			Expected: r.Expected,
+			Result:   printable(r.Result),
+			Expected: printable(r.Expected),
 			Output:   r.Output,
 		})
 		tt.t.Log("TAPE:" + string(b)) // structured sentinel — for stream parser
@@ -50,12 +61,38 @@ func (tt *T) Report(r Result) {
 	}
 }
 
+func counting() bool {
+	return os.Getenv("TAPE_COUNT") == "1"
+}
+
+func printable(value any) any {
+	if _, err := json.Marshal(value); err != nil {
+		return fmt.Sprint(value)
+	}
+	return value
+}
+
+func (tt *T) hit() bool {
+	tt.t.Helper()
+	if tt.closed.Load() {
+		return false
+	}
+	tt.assertions++
+	if !tt.ended {
+		return true
+	}
+	tt.Report(operator.Fail("Cannot run assertions after 't.end()' called"))
+	return false
+}
+
 // ReportCustom records a custom operator result and counts it against the
 // one-assertion-per-block guard. Extension packages use it to report named
 // operators such as transform, noTransform, report and noReport.
 func (tt *T) ReportCustom(ok bool, operatorName, output string, got, expected any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(Result{
 		Ok:       ok,
 		Message:  operatorName,
@@ -70,7 +107,9 @@ func (tt *T) ReportCustom(ok bool, operatorName, output string, got, expected an
 // Use DeepEqual for structs, slices, and maps.
 func (tt *T) Equal(result, expected any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.Equal(result, expected))
 }
 
@@ -78,7 +117,9 @@ func (tt *T) Equal(result, expected any) {
 // For primitives and pointers only.
 func (tt *T) NotEqual(result, expected any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.NotEqual(result, expected))
 }
 
@@ -86,28 +127,36 @@ func (tt *T) NotEqual(result, expected any) {
 // Use for structs, slices, and maps.
 func (tt *T) DeepEqual(result, expected any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.DeepEqual(result, expected))
 }
 
 // NotDeepEqual asserts values are not deeply equal.
 func (tt *T) NotDeepEqual(result, expected any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.NotDeepEqual(result, expected))
 }
 
 // Ok asserts result is truthy.
 func (tt *T) Ok(result any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.Ok(result))
 }
 
 // NotOk asserts result is falsy.
 func (tt *T) NotOk(result any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.NotOk(result))
 }
 
@@ -115,7 +164,9 @@ func (tt *T) NotOk(result any) {
 // pattern may be a string or *regexp.Regexp.
 func (tt *T) Match(result string, pattern any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.Match(result, pattern))
 }
 
@@ -123,14 +174,18 @@ func (tt *T) Match(result string, pattern any) {
 // pattern may be a string or *regexp.Regexp.
 func (tt *T) NotMatch(result string, pattern any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	tt.Report(operator.NotMatch(result, pattern))
 }
 
 // Pass generates an unconditional passing assertion.
 func (tt *T) Pass(message ...string) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	msg := "(unnamed assert)"
 	if len(message) > 0 {
 		msg = message[0]
@@ -142,7 +197,9 @@ func (tt *T) Pass(message ...string) {
 // message may be a string or error.
 func (tt *T) Fail(message any) {
 	tt.t.Helper()
-	hit(tt.t)
+	if !tt.hit() {
+		return
+	}
 	switch msg := message.(type) {
 	case string:
 		tt.Report(operator.Fail(msg))
@@ -162,5 +219,10 @@ func (tt *T) Comment(message string) {
 // End marks the test as intentionally complete.
 // Required when TAPE_CHECK_END is enabled (default: on).
 func (tt *T) End() {
+	tt.t.Helper()
+	if tt.ended {
+		tt.Report(operator.Fail("Cannot use a couple 't.end()' operators in one test"))
+		return
+	}
 	tt.ended = true
 }

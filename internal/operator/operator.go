@@ -2,8 +2,10 @@ package operator
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
+	"unsafe"
 
 	"github.com/coderaiser/go-tape/internal/diff"
 )
@@ -19,49 +21,60 @@ type Result struct {
 	At       string // source location (filled by T.Report, not operator)
 }
 
-// Equal asserts result == expected using identity (==).
-// If identity fails but the values are deeply equal, the test still fails
-// with the message "values not equal, but deepEqual" — matching supertape's
-// equal semantics. Use DeepEqual for structural comparison of slices/maps.
 func Equal(result, expected any) Result {
-	ok := isComparable(result) && isComparable(expected) && result == expected
+	ok := same(result, expected)
 	out := ""
 	if !ok {
-		if reflect.DeepEqual(result, expected) {
+		out = diff.Diff(expected, result)
+		if out == "" {
 			out = "values not equal, but deepEqual"
-		} else {
-			out = diff.Diff(expected, result)
 		}
 	}
 	return Result{Ok: ok, Message: "should equal", Operator: "equal", Result: result, Expected: expected, Output: out}
 }
 
-// isComparable reports whether v can be compared with ==.
-// Slices, maps, and funcs are not comparable and must use DeepEqual.
-func isComparable(v any) bool {
-	if v == nil {
-		return true
+func same(a, b any) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
 	}
-	switch reflect.TypeOf(v).Kind() {
-	case reflect.Slice, reflect.Map, reflect.Func:
+	x, y := reflect.ValueOf(a), reflect.ValueOf(b)
+	if x.Type() != y.Type() {
 		return false
 	}
-	return true
+	switch x.Kind() {
+	case reflect.Float32, reflect.Float64:
+		return sameFloat(x.Float(), y.Float())
+	case reflect.Slice:
+		return x.IsNil() && y.IsNil() || x.Cap() > 0 && x.Pointer() == y.Pointer() && x.Len() == y.Len()
+	case reflect.Map:
+		return x.Pointer() == y.Pointer()
+	case reflect.Struct, reflect.Array:
+		return false
+	case reflect.Func:
+		return (*[2]uintptr)(unsafe.Pointer(&a))[1] == (*[2]uintptr)(unsafe.Pointer(&b))[1]
+	}
+	return a == b
 }
 
-// NotEqual asserts result != expected for primitives and pointers.
+func sameFloat(a, b float64) bool {
+	if math.IsNaN(a) || math.IsNaN(b) {
+		return math.IsNaN(a) && math.IsNaN(b)
+	}
+	return a == b && math.Signbit(a) == math.Signbit(b)
+}
+
 func NotEqual(result, expected any) Result {
-	ok := !isPrimitive(result) || !reflect.DeepEqual(result, expected)
+	ok := !same(result, expected)
 	out := ""
 	if !ok {
-		out = diff.Diff(expected, result)
+		out = "values are the same"
 	}
 	return Result{Ok: ok, Message: "should not equal", Operator: "notEqual", Result: result, Expected: expected, Output: out}
 }
 
 // DeepEqual asserts deep equality.
 func DeepEqual(result, expected any) Result {
-	ok := reflect.DeepEqual(result, expected)
+	ok := reflect.DeepEqual(result, expected) || bothNaN(result, expected)
 	out := ""
 	if !ok {
 		out = diff.Diff(expected, result)
@@ -71,7 +84,7 @@ func DeepEqual(result, expected any) Result {
 
 // NotDeepEqual asserts values are not deeply equal.
 func NotDeepEqual(result, expected any) Result {
-	ok := !reflect.DeepEqual(result, expected)
+	ok := !reflect.DeepEqual(result, expected) && !bothNaN(result, expected)
 	out := ""
 	if !ok {
 		out = diff.Diff(expected, result)
@@ -139,27 +152,39 @@ func Fail(message string) Result {
 	return Result{Ok: false, Message: "fail", Operator: "fail", Result: message, Output: message}
 }
 
+func bothNaN(a, b any) bool {
+	x, y := reflect.ValueOf(a), reflect.ValueOf(b)
+	if !x.IsValid() || !y.IsValid() || x.Type() != y.Type() || !x.CanFloat() {
+		return false
+	}
+	return math.IsNaN(x.Float()) && math.IsNaN(y.Float())
+}
+
 // truthy checks if v is truthy.
 func truthy(v any) bool {
 	if v == nil {
 		return false
 	}
-	switch val := v.(type) {
-	case bool:
-		return val
-	case int:
-		return val != 0
-	case string:
-		return val != ""
-	default:
-		rv := reflect.ValueOf(val)
-		switch rv.Kind() {
-		case reflect.Slice, reflect.Map, reflect.Chan,
-			reflect.Func, reflect.Pointer, reflect.Interface:
-			return !rv.IsNil()
-		}
-		return true
+	val := reflect.ValueOf(v)
+	switch val.Kind() {
+	case reflect.Float32, reflect.Float64:
+		return val.Float() != 0 && !math.IsNaN(val.Float())
+	case reflect.Bool, reflect.String,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Uintptr, reflect.Complex64, reflect.Complex128:
+		return !val.IsZero()
+	case reflect.Slice, reflect.Map, reflect.Chan,
+		reflect.Func, reflect.Pointer, reflect.UnsafePointer:
+		return !val.IsNil()
 	}
+	return true
+}
+
+var escape = regexp.MustCompile(`(^|[^\\])([\^()\[])`)
+
+func encode(pattern string) string {
+	return escape.ReplaceAllString(escape.ReplaceAllString(pattern, `$1\$2`), `$1\$2`)
 }
 
 // toRegexp converts a string or *regexp.Regexp to *regexp.Regexp.
@@ -168,23 +193,11 @@ func toRegexp(pattern any) (*regexp.Regexp, error) {
 	case *regexp.Regexp:
 		return p, nil
 	case string:
-		return regexp.Compile(regexp.QuoteMeta(p))
+		if p == "" {
+			return nil, fmt.Errorf("regexp cannot be empty")
+		}
+		return regexp.Compile(encode(p))
 	default:
 		return nil, fmt.Errorf("unsupported pattern type %T", pattern)
 	}
-}
-
-// isPrimitive checks if v is a primitive type or pointer.
-func isPrimitive(v any) bool {
-	switch v.(type) {
-	case bool,
-		int, int8, int16, int32, int64,
-		uint, uint8, uint16, uint32, uint64,
-		float32, float64,
-		complex64, complex128,
-		string, uintptr:
-		return true
-	}
-	t := reflect.TypeOf(v)
-	return t != nil && t.Kind() == reflect.Pointer
 }

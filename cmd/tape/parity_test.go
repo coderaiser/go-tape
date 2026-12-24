@@ -1,0 +1,66 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	. "github.com/coderaiser/go-tape"
+)
+
+type outcome struct {
+	code int
+	out  string
+}
+
+func runTape(args ...string) outcome {
+	var out, errOut strings.Builder
+	only, hasOnly := os.LookupEnv("TAPE_ONLY")
+	os.Unsetenv("TAPE_ONLY")
+	code := run(args, &out, &errOut)
+	if hasOnly {
+		os.Setenv("TAPE_ONLY", only)
+	}
+	return outcome{code, out.String()}
+}
+
+func TestParityRun(t *testing.T) {
+	panics := runTape("-f", "tap", "./testdata/panics/...")
+	only := runTape("-f", "tap", "./testdata/only/...")
+	duplicates := runTape("-f", "tap", "./testdata/duplicates/...")
+
+	counting := runTape("-f", "tap", "./testdata/counting/...")
+
+	Test(t, "main: counting: every assertion is a test", func(t *T) {
+		t.Match(counting.out, "not ok 3 counting: two\nOnly one assertion per test allowed, looks like you have more\nok 4 counting: a/b")
+		t.End()
+	})
+	Test(t, "main: counting: summary", func(t *T) {
+		t.Match(counting.out, "# pass 3\n# fail 1")
+		t.End()
+	})
+	Test(t, "main: panic: fails and runs the next test", func(t *T) {
+		t.Match(panics.out, "# pass 1\n# fail 1")
+		t.End()
+	})
+	Test(t, "main: panic: exit code", func(t *T) {
+		t.Equal(panics.code, 1)
+		t.End()
+	})
+	Test(t, "main: only: runs a name with parens and reports skips", func(t *T) {
+		t.Match(only.out, "# pass 1\n# skip 2")
+		t.End()
+	})
+	Test(t, "main: duplicates: tests run before the failure", func(t *T) {
+		t.Match(duplicates.out, "# pass 2\n# fail 1")
+		t.End()
+	})
+	Test(t, "main: unknown format exits 4", func(t *T) {
+		t.Equal(runTape("-f", "nope").code, 4)
+		t.End()
+	})
+	Test(t, "main: unknown option exits 4", func(t *T) {
+		t.Equal(runTape("--nope").code, 4)
+		t.End()
+	})
+}

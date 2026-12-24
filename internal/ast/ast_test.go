@@ -38,11 +38,6 @@ func (t *AstT) OnlyCallsInFile(file string, expected []tapeast.OnlyCall) {
 	t.DeepEqual(calls, expected)
 }
 
-func (t *AstT) Pattern(calls []tapeast.OnlyCall, expected string) {
-	t.TB().Helper()
-	t.Equal(tapeast.BuildRunPattern(calls), expected)
-}
-
 // AstTest uses Extend to create the extended test convenience function.
 var AstTest = tape.Extend(func(base *tape.T) *AstT {
 	return &AstT{T: base}
@@ -89,32 +84,6 @@ func TestFindCrossFuncOnlyCalls(t *testing.T) {
 			{Parent: "TestCrossParser", Name: "parser: run action"},
 			{Parent: "TestCrossRunner", Name: "runner: starts"},
 		})
-		t.End()
-	})
-}
-
-func TestBuildPatternEmpty(t *testing.T) {
-	AstTest(t, "ast: empty calls returns empty pattern", func(t *AstT) {
-		t.Pattern(nil, "")
-		t.End()
-	})
-}
-
-func TestBuildPatternSingle(t *testing.T) {
-	AstTest(t, "ast: single call builds pattern with parent", func(t *AstT) {
-		t.Pattern([]tapeast.OnlyCall{
-			{Parent: "TestParser", Name: "parser: run action"},
-		}, "TestParser/parser:_run_action")
-		t.End()
-	})
-}
-
-func TestBuildPatternMultiple(t *testing.T) {
-	AstTest(t, "ast: multiple calls joined with pipe", func(t *AstT) {
-		t.Pattern([]tapeast.OnlyCall{
-			{Parent: "TestParser", Name: "parser: run action"},
-			{Parent: "TestRunner", Name: "runner: starts"},
-		}, "TestParser/parser:_run_action|TestRunner/runner:_starts")
 		t.End()
 	})
 }

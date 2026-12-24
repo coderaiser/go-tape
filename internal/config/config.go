@@ -46,7 +46,7 @@ func CheckAssertionsCount() bool {
 }
 
 func CheckEnd() bool {
-	return envBool("TAPE_CHECK_END", true)
+	return envBool("TAPE_CHECK_END", false)
 }
 
 func CheckSkipped() bool {

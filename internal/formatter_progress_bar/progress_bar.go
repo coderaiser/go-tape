@@ -30,6 +30,7 @@ type ProgressBarFormatter struct {
 	Color    string
 	stackEnv string
 	out      strings.Builder
+	stopped  int
 }
 
 func New(total int) *ProgressBarFormatter {
@@ -60,6 +61,8 @@ func New(total int) *ProgressBarFormatter {
 	}
 }
 
+func (f *ProgressBarFormatter) Stop(count int) { f.stopped = count }
+
 // Event dispatches on e.Type. Fail blocks are buffered; other types are no-ops
 // for the progress-bar formatter (it shows progress on stderr, TAP on stdout).
 func (f *ProgressBarFormatter) Event(e stream.Event) string {
@@ -67,6 +70,7 @@ func (f *ProgressBarFormatter) Event(e stream.Event) string {
 	case stream.TypeTestEnd:
 		// drive the progress bar on stderr
 		if f.show {
+			e.Count = Position(e)
 			failStr := okEmoji
 			if e.Failed > 0 {
 				failStr = fmt.Sprintf("\033[31m%d\033[0m", e.Failed)
@@ -144,7 +148,10 @@ func (f *ProgressBarFormatter) End(passed, failed, skipped int) string {
 		lines = append(lines, parts...)
 	}
 
-	total := passed + failed + skipped
+	total := passed + failed
+	if f.stopped > 0 {
+		total = f.stopped
+	}
 	lines = append(lines, "")
 	lines = append(lines, fmt.Sprintf("1..%d", total))
 	lines = append(lines, fmt.Sprintf("# tests %d", total))
@@ -285,6 +292,13 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return string([]rune(s)[:n-3]) + "..."
+}
+
+func Position(e stream.Event) int {
+	if e.Block > 0 {
+		return e.Block
+	}
+	return e.Count
 }
 
 // RenderBar exported for time formatter

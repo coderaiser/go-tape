@@ -85,6 +85,16 @@ func newWithDir(format string, w io.Writer, total int, dir string) *Dispatcher {
 	return d
 }
 
+type stopper interface {
+	Stop(count int)
+}
+
+func (d *Dispatcher) Stop(count int) {
+	if f, ok := d.f.(stopper); ok {
+		f.Stop(count)
+	}
+}
+
 // Emit routes a stream.Event through the formatter and writes the result.
 func (d *Dispatcher) Emit(e stream.Event) {
 	// resolve At → URI before dispatch

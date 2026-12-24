@@ -72,7 +72,7 @@ func TestTAPFailEventDiffPlusLine(t *testing.T) {
 			Type: stream.TypeFail, Test: "scope: foo", Count: 1,
 			Result: "hello", Expected: "world",
 		})
-		t.Match(result, "+ hello")
+		t.Match(result, `\+ hello`)
 		t.End()
 	})
 }
@@ -240,10 +240,10 @@ func TestTAPEndWithFailed(t *testing.T) {
 }
 
 func TestTAPEndTotal(t *testing.T) {
-	Test(t, "formatter-tap: End 1..N uses passed+failed+skipped", func(t *T) {
+	Test(t, "formatter-tap: End 1..N uses passed+failed", func(t *T) {
 		f := formatter_tap.New()
 		result := f.End(3, 1, 1)
-		t.Match(result, "1..5")
+		t.Match(result, "1..4")
 		t.End()
 	})
 }
@@ -257,6 +257,13 @@ func TestTAPPackageError(t *testing.T) {
 			Output:  "panic: something\n",
 		})
 		t.Equal(result, "# package-error: example.com/foo\npanic: something\n\n")
+		t.End()
+	})
+}
+
+func TestTAPTestEndOfFailed(t *testing.T) {
+	Test(t, "formatter-tap: a failed test has no ok line", func(t *T) {
+		t.Equal(formatter_tap.New().Event(stream.Event{Type: stream.TypeTestEnd, Fail: true}), "")
 		t.End()
 	})
 }

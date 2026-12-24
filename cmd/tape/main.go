@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"strings"
 
 	"github.com/coderaiser/go-tape"
@@ -63,6 +64,14 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
+func restoreEnv(name, value string, wasSet bool) {
+	if wasSet {
+		_ = os.Setenv(name, value)
+		return
+	}
+	_ = os.Unsetenv(name)
+}
+
 func run(args []string, stdout, stderr io.Writer) int {
 	covOpts, args := preprocess(args)
 
@@ -81,11 +90,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 	noCheckScopes := flags.Bool("no-check-scopes", false, "do not check scope format")
 	noCheckAssertions := flags.Bool("no-check-assertions-count", false, "do not check assertion count")
 	noCheckDuplicates := flags.Bool("no-check-duplicates", false, "do not check for duplicates")
+	flags.SetOutput(stderr)
 	if err := flags.Parse(args); err != nil {
 		if _, werr := fmt.Fprintf(stderr, "tape: %v\n", err); werr != nil {
 			log.Fatal(werr)
 		}
-		return 2
+		return 4
+	}
+
+	switch *format {
+	case "", "tap", "progress-bar", "short", "fail", "time", "json-lines", "debug":
+	default:
+		_, _ = fmt.Fprintf(stderr, "tape: unknown format: %q\n", *format)
+		return 4
 	}
 
 	if help {
@@ -126,36 +143,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	tcfg := tapeconfig.Load(dir)
 	exclude := tcfg.Test.Exclude
 
+	if err := tapeast.LoadExtended(dir, exclude); err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: scan Extend: %v\n", err)
+		return 1
+	}
+
 	var dups []tapeast.Duplicate
-	// check duplicates before running
 	if !*noCheckDuplicates && config.CheckDuplicates() {
 		var err error
 		dups, err = tapeast.FindDuplicates(dir, exclude)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "tape: scan duplicates: %v\n", err)
-			return 1
-		}
-		if len(dups) > 0 {
-			f := formatter_tap.New()
-			for i, d := range dups {
-				first := d.Locations[0]
-				second := d.Locations[1]
-				message := fmt.Sprintf("duplicate test name: %q", d.Name)
-				at := fmt.Sprintf("at %s:%d (first)\n    at %s:%d (second)",
-					first.File, first.Line, second.File, second.Line)
-				stack := fmt.Sprintf("Error: duplicate test name: %q\n    at findDuplicates (tape)", d.Name)
-				fmt.Fprint(stdout, f.Event(stream.Event{
-					Type:       stream.TypeFail,
-					Count:      i + 1,
-					Test:       d.Name,
-					Message:    message,
-					Operator:   "fail",
-					At:         at,
-					ErrorStack: stack,
-				}))
-			}
-			fmt.Fprintf(stdout, "\n1..%d\n# tests %d\n# pass 0\n# fail %d\n\n",
-				len(dups), len(dups), len(dups))
 			return 1
 		}
 	}
@@ -180,17 +178,37 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	// When Only calls are present, compile only the affected packages instead
-	// of the whole module.
-	targets := sel.pkgs
-	if len(onlyCalls) > 0 {
-		targets = uniquePkgDirs(onlyCalls)
+	calls, err := tapeast.FindTestsWithLocations(dir, exclude)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: count tests: %v\n", err)
+		return 1
+	}
+	if len(sel.files) == 0 {
+		total = len(calls)
 	}
 
-	goArgs := append([]string{"test", "-json", "-v"}, targets...)
-	if pattern := tapeast.BuildRunPattern(onlyCalls); pattern != "" {
-		goArgs = append(goArgs, "-run", pattern)
+	names := make([]string, len(onlyCalls))
+	for i, c := range onlyCalls {
+		names[i] = c.Name
 	}
+	if len(names) > 0 {
+		total = len(names)
+	}
+	counted, wasCounted := os.LookupEnv("TAPE_COUNT")
+	if err := os.Setenv("TAPE_COUNT", "1"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
+		return 1
+	}
+	defer restoreEnv("TAPE_COUNT", counted, wasCounted)
+
+	previous, wasSet := os.LookupEnv("TAPE_ONLY")
+	if err := os.Setenv("TAPE_ONLY", strings.Join(names, "\n")); err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
+		return 1
+	}
+	defer restoreEnv("TAPE_ONLY", previous, wasSet)
+
+	goArgs := append([]string{"test", "-json", "-v"}, sel.pkgs...)
 
 	var coverTmp *os.File
 	if covOpts.enabled {
@@ -216,24 +234,46 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "[tape:debug] args:   %s\n", strings.Join(append([]string{"go"}, goArgs...), " "))
 	}
 
-	ch, err := stream.Run(total, goArgs...)
+	watched, err := watchInterrupt(isInteractive())
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
+		return 1
+	}
+	defer watched.close()
+
+	stopFile, hadStopFile := os.LookupEnv("TAPE_STOP_FILE")
+	if err := os.Setenv("TAPE_STOP_FILE", watched.path()); err != nil {
+		_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
+		return 1
+	}
+	defer restoreEnv("TAPE_STOP_FILE", stopFile, hadStopFile)
+
+	var setup func(*exec.Cmd)
+	if watched.active {
+		setup = detach
+	}
+	ch, err := stream.Start(total, setup, goArgs...)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
 		return 1
 	}
 
-	var lastCount, lastFailed, skippedCount int
+	var lastCount, lastFailed, skippedCount, passedCount int
 	buildFailed := 0
 	var buildErrors []stream.Event
 	var packageErrors []stream.Event
 
 	for e := range ch {
 		if e.Type == stream.TypeTestEnd {
-			lastCount = e.Count
-			lastFailed = e.Failed
 			if e.Skipped {
 				skippedCount++
+				continue
 			}
+			if !e.Fail && !e.Empty {
+				passedCount++
+			}
+			lastCount = e.Count
+			lastFailed = e.Failed
 		}
 		if e.Type == stream.TypeBuildError {
 			buildFailed++
@@ -250,8 +290,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 			lastCount, lastFailed, total, skippedCount)
 	}
 
-	passedCount := lastCount - lastFailed
-
 	// skipped count comes from actual go test skip events, not the difference
 	// between the AST scan total and the number of test-end events. The two
 	// counts diverge whenever a package fails to build, has build tags that
@@ -259,9 +297,32 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// `total - lastCount` arithmetic into phantom skips.
 	skipped := skippedCount
 
+	if len(dups) > 0 {
+		tap := formatter_tap.New()
+		for i, dup := range dups {
+			first := dup.Locations[0]
+			second := dup.Locations[1]
+			fmt.Fprint(stdout, tap.Event(stream.Event{
+				Type:     stream.TypeFail,
+				Count:    lastCount + i + 1,
+				Test:     dup.Name,
+				Message:  fmt.Sprintf("duplicate test name: %q", dup.Name),
+				Operator: "fail",
+				At: fmt.Sprintf("at %s:%d (first)\n    at %s:%d (second)",
+					first.File, first.Line, second.File, second.Line),
+				ErrorStack: fmt.Sprintf("Error: duplicate test name: %q\n    at findDuplicates (tape)", dup.Name),
+			}))
+		}
+	}
+	lastFailed += len(dups) + len(packageErrors)
+
+	stopped := watched.stopped.Load()
+	if stopped {
+		d.Stop(lastCount)
+	}
 	d.End(passedCount, lastFailed, skipped)
 
-	if covOpts.enabled && lastFailed == 0 && buildFailed == 0 {
+	if covOpts.enabled && !stopped && lastFailed == 0 && buildFailed == 0 {
 		reportPath := ""
 		if covOpts.report {
 			reportPath = covOpts.path
@@ -282,6 +343,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	if stopped {
+		return 2
+	}
 	if buildFailed > 0 {
 		_, _ = fmt.Fprintf(stderr, "tape: build failed — tests did not run\n\n")
 		for _, e := range buildErrors {

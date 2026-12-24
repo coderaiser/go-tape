@@ -23,3 +23,17 @@ func TestStreamRunStdoutPipeError(t *testing.T) {
 		t.Fatal("expected StdoutPipe error")
 	}
 }
+
+func TestStartReportsFailedGo(t *testing.T) {
+	ch, err := Start(0, nil, "no-such-command")
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := ""
+	for e := range ch {
+		types += e.Type
+	}
+	if types != TypePackageError {
+		t.Fatalf("expected %s, got %q", TypePackageError, types)
+	}
+}

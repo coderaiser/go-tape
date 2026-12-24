@@ -30,14 +30,14 @@ func TestFailFormatterTestEndStoresName(t *testing.T) {
 	})
 }
 
-func TestFailFormatterFailPrependsEmptyWhenNoTestEnd(t *testing.T) {
-	Test(t, "formatter-fail: fail prepends header even when no prior test-end", func(t *T) {
+func TestFailFormatterFailPrependsOwnName(t *testing.T) {
+	Test(t, "formatter-fail: fail prepends its own test name", func(t *T) {
 		f := formatter_fail.New()
 		result := f.Event(stream.Event{
 			Type: stream.TypeFail, Test: "scope: foo", Count: 1,
 			Operator: "Equal", Result: "got", Expected: "want",
 		})
-		t.Match(result, "# \n")
+		t.Match(result, "# scope: foo\n")
 		t.End()
 	})
 }

@@ -153,7 +153,7 @@ func (t *MyT) FileExists(path string) {
     t.NotOk(err)
 }
 
-var MyTest = Test.Extend(func(base *Test.T) *MyT {
+var MyTest = Extend(func(base *Test.T) *MyT {
     return &MyT{T: base}
 })
 
@@ -190,12 +190,17 @@ Options:
 | `TAPE_PROGRESS_BAR_COLOR` | Progress bar color — hex (`#f9d472`) or ANSI escape |
 | `TAPE_PROGRESS_BAR_STACK` | Set to `0` to hide error stack traces |
 | `TAPE_TERM_WIDTH` | Override terminal width for the progress bar |
-| `TAPE_TIMEOUT` | Per-test timeout (default: `5s`, e.g. `TAPE_TIMEOUT=30s`) |
+| `TAPE_TIMEOUT` | Per-test timeout (default: `3s`, e.g. `TAPE_TIMEOUT=30s`) |
 | `TAPE_CHECK_SCOPES` | Set to `0` to disable scope format check |
 | `TAPE_CHECK_ASSERTIONS_COUNT` | Set to `0` to allow more than one assertion per test |
-| `TAPE_CHECK_END` | Set to `0` to allow omitting `t.End()` |
+| `TAPE_CHECK_END` | Set to `1` to require `t.End()` |
 | `TAPE_CHECK_SKIPPED` | Set to `1` to exit with error when skipped tests exist |
 | `TAPE_TIME_CLOCK` | Override the clock emoji used by the `time` formatter |
+
+## Ctrl+C
+
+As supertape, in an interactive terminal `Ctrl+C` lets the current test end, runs one more test with the
+number of the last test, prints the summary and exits with `2`. A second `Ctrl+C` changes nothing.
 
 ## License
 

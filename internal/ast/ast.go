@@ -32,6 +32,45 @@ type Duplicate struct {
 	Locations []Location
 }
 
+var extended = map[string]bool{}
+
+func LoadExtended(dir string, exclude []string) error {
+	extended = map[string]bool{}
+	return walkTestFiles(dir, exclude, func(src string) error {
+		f, err := parser.ParseFile(token.NewFileSet(), "src.go", src, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			spec, ok := n.(*ast.ValueSpec)
+			if !ok {
+				return true
+			}
+			for i, value := range spec.Values {
+				if i < len(spec.Names) && isExtendCall(value) {
+					extended[spec.Names[i].Name] = true
+				}
+			}
+			return true
+		})
+		return nil
+	})
+}
+
+func isExtendCall(expr ast.Expr) bool {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	switch fn := call.Fun.(type) {
+	case *ast.Ident:
+		return fn.Name == "Extend"
+	case *ast.SelectorExpr:
+		return fn.Sel.Name == "Extend"
+	}
+	return false
+}
+
 // CountTests returns total tape.Test + tape.Only calls in dir.
 // tape.Skip calls are excluded — they never emit test-end events,
 // so including them causes skipped count inflation.
@@ -177,18 +216,6 @@ func FindOnlyCallsInSource(src string) ([]OnlyCall, error) {
 	return calls, nil
 }
 
-// BuildRunPattern converts OnlyCalls to a go test -run pattern.
-func BuildRunPattern(calls []OnlyCall) string {
-	if len(calls) == 0 {
-		return ""
-	}
-	patterns := make([]string, len(calls))
-	for i, c := range calls {
-		patterns[i] = c.Parent + "/" + strings.ReplaceAll(c.Name, " ", "_")
-	}
-	return strings.Join(patterns, "|")
-}
-
 // findCallNames extracts the second string-literal argument from tape
 // Test(...) and Test.Only(...) calls in src.
 // tape.Skip is intentionally excluded — Skip calls never emit test-end
@@ -224,7 +251,7 @@ func findCallNames(src string, _ ...string) ([]string, error) {
 func isTestCall(call *ast.CallExpr) bool {
 	switch fn := call.Fun.(type) {
 	case *ast.Ident:
-		return fn.Name == "Test"
+		return fn.Name == "Test" || extended[fn.Name]
 	case *ast.SelectorExpr:
 		if _, ok := fn.X.(*ast.Ident); ok {
 			return fn.Sel.Name == "Test"
@@ -243,7 +270,7 @@ func isTestMethodCall(call *ast.CallExpr, method string) bool {
 	}
 	// Test.Only — X is Ident "Test" (import alias form)
 	if x, ok := sel.X.(*ast.Ident); ok {
-		return x.Name == "Test"
+		return x.Name == "Test" || extended[x.Name]
 	}
 	// tape.Test.Only — X is SelectorExpr with Sel "Test"
 	if x, ok := sel.X.(*ast.SelectorExpr); ok {

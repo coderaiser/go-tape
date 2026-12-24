@@ -9,14 +9,19 @@ import (
 )
 
 // TAPFormatter outputs TAP version 13.
-type TAPFormatter struct{}
+type TAPFormatter struct{ stopped int }
 
 func New() *TAPFormatter { return &TAPFormatter{} }
+
+func (f *TAPFormatter) Stop(count int) { f.stopped = count }
 
 // Event dispatches on e.Type and returns a TAP line or block.
 func (f *TAPFormatter) Event(e stream.Event) string {
 	switch e.Type {
 	case stream.TypeTestEnd:
+		if e.Fail || e.Skipped || e.Empty {
+			return ""
+		}
 		return fmt.Sprintf("ok %d %s\n", e.Count, e.Test)
 	case stream.TypeFail:
 		return f.failBlock(e.Count, e.Test, e.Operator, e.Result, e.Expected, e.Output, e.At, e.ErrorStack)
@@ -71,7 +76,10 @@ func (f *TAPFormatter) failBlock(count int, name, operator string, result, expec
 
 // End emits the TAP summary block.
 func (f *TAPFormatter) End(passed, failed, skipped int) string {
-	total := passed + failed + skipped
+	total := passed + failed
+	if f.stopped > 0 {
+		total = f.stopped
+	}
 	var sb strings.Builder
 	sb.WriteString("\n")
 	fmt.Fprintf(&sb, "1..%d\n", total)

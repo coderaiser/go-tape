@@ -193,8 +193,8 @@ func TestUserSkipReportedViaTestDotSkip(t *testing.T) {
 		t.Equal(code, 0)
 		t.End()
 	})
-	Test(t, "main: Test.Skip counts towards total and pass", func(t *T) {
-		t.Match(tapOut, "# tests 3\n# pass 2")
+	Test(t, "main: Test.Skip does not count as a passed test", func(t *T) {
+		t.Match(tapOut, "# tests 1\n# pass 1")
 		t.End()
 	})
 	Test(t, "main: Test.Skip is reported as `# skip 1`", func(t *T) {
@@ -355,6 +355,7 @@ exclude = ["node_modules"]
 		os.Chdir(dir)
 		defer os.Chdir(old)
 		run([]string{"-c", "./testdata/covered/..."}, &out, &errOut)
+		t.Pass()
 		t.End()
 	})
 }

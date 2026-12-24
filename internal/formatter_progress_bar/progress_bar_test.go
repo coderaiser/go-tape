@@ -284,7 +284,7 @@ func TestEndShowFalseSummary(t *testing.T) {
 		t.TB().Setenv("TAPE_PROGRESS_BAR", "0")
 		pb := New(10)
 		result := pb.End(5, 4, 1)
-		t.Ok(strings.Contains(result, "1..10"))
+		t.Ok(strings.Contains(result, "1..9"))
 		t.End()
 	})
 }

@@ -2,9 +2,11 @@ package stream
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +31,9 @@ type Event struct {
 	Total   int    `json:"total,omitempty"`
 	Failed  int    `json:"failed,omitempty"`
 	Skipped bool   `json:"skipped,omitempty"` // true when go test reported this test as skipped
+	Fail    bool   `json:"fail,omitempty"`
+	Block   int    `json:"block,omitempty"`
+	Empty   bool   `json:"empty,omitempty"`
 
 	// fail fields (from TAPE: sentinel)
 	Message    string `json:"message,omitempty"`
@@ -68,18 +73,40 @@ var execCommand = exec.Command
 // The channel is closed when the process exits.
 // total is the pre-counted number of tape tests (from AST scan).
 func Run(total int, args ...string) (<-chan Event, error) {
+	return Start(total, nil, args...)
+}
+
+func Start(total int, setup func(*exec.Cmd), args ...string) (<-chan Event, error) {
 	cmd := execCommand("go", args...)
+	if setup != nil {
+		setup(cmd)
+	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
 	}
+	var errors bytes.Buffer
+	cmd.Stderr = &errors
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	parsed := make(chan Event)
+	go parse(stdout, total, parsed)
+
 	ch := make(chan Event)
-	go parse(stdout, total, ch)
 	go func() {
-		_ = cmd.Wait()
+		defer close(ch)
+		failed := false
+		for e := range parsed {
+			switch e.Type {
+			case TypeFail, TypeUnknownFail, TypeBuildError, TypePackageError:
+				failed = true
+			}
+			ch <- e
+		}
+		if err := cmd.Wait(); err != nil && !failed {
+			ch <- Event{Type: TypePackageError, Package: "go test", Output: errors.String() + err.Error()}
+		}
 	}()
 	return ch, nil
 }
@@ -101,8 +128,11 @@ func parse(r io.Reader, total int, ch chan<- Event) {
 	// package-level output for build-error detection
 	pkgOutputs := make(map[string][]string)
 
+	broken := make(map[string]bool)
+
 	count := 0
 	failed := 0
+	block := 0
 
 	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
@@ -119,6 +149,10 @@ func parse(r io.Reader, total int, ch chan<- Event) {
 			case "fail":
 				lines := pkgOutputs[ge.Package]
 				raw := strings.Join(lines, "")
+				delete(pkgOutputs, ge.Package)
+				if broken[ge.Package] && !strings.Contains(raw, "panic:") {
+					continue
+				}
 				if strings.Contains(raw, "[build failed]") {
 					ch <- Event{
 						Type:    TypeBuildError,
@@ -132,13 +166,12 @@ func parse(r io.Reader, total int, ch chan<- Event) {
 						Output:  raw,
 					}
 				}
-				delete(pkgOutputs, ge.Package)
 			}
 			continue
 		}
 
 		// outer TestXxx wrapper — no slash means it is not a subtest
-		if strings.Count(ge.Test, "/") != 1 {
+		if !strings.Contains(ge.Test, "/") {
 			continue
 		}
 
@@ -153,44 +186,82 @@ func parse(r io.Reader, total int, ch chan<- Event) {
 			}
 
 		case "pass", "fail", "skip":
-			count++
 			label := decodeTestName(ge.Test)
 			outputs := testOutputs[ge.Test]
 			delete(testOutputs, ge.Test)
 
-			if ge.Action == "fail" {
-				tape, at := parseTapeLine(outputs)
-				if tape != nil {
+			asserts, isBlock := parseAsserts(outputs)
+			if ge.Action == "pass" {
+				asserts = slices.DeleteFunc(asserts, func(a assert) bool { return a.tape != nil })
+			}
+			if strings.Count(ge.Test, "/") > 1 && !isBlock && !strings.Contains(label, "/") {
+				continue
+			}
+
+			if ge.Action == "skip" {
+				ch <- Event{Type: TypeTestEnd, Test: label, Count: count, Total: total, Failed: failed, Skipped: true}
+				continue
+			}
+
+			block++
+			if isLast(outputs) {
+				count = max(total-1, 0)
+				block = total
+			}
+			end := func(fail, empty bool) {
+				ch <- Event{
+					Type:   TypeTestEnd,
+					Test:   label,
+					Count:  count,
+					Total:  total,
+					Failed: failed,
+					Fail:   fail,
+					Empty:  empty,
+					Block:  blockOf(block, count),
+				}
+			}
+
+			reported := false
+			for _, a := range asserts {
+				count++
+				if a.tape != nil {
 					failed++
+					reported = true
 					ch <- Event{
 						Type:     TypeFail,
 						Test:     label,
 						Count:    count,
-						Message:  tape.Message,
-						Operator: tape.Operator,
-						Result:   tape.Result,
-						Expected: tape.Expected,
-						Output:   tape.Output,
-						At:       at,
-					}
-				} else {
-					failed++
-					ch <- Event{
-						Type:   TypeUnknownFail,
-						Test:   label,
-						Count:  count,
-						Output: strings.Join(outputs, ""),
+						Message:  a.tape.Message,
+						Operator: a.tape.Operator,
+						Result:   a.tape.Result,
+						Expected: a.tape.Expected,
+						Output:   a.tape.Output,
+						At:       a.at,
 					}
 				}
+				end(a.tape != nil, false)
 			}
 
-			ch <- Event{
-				Type:    TypeTestEnd,
-				Test:    label,
-				Count:   count,
-				Total:   total,
-				Failed:  failed,
-				Skipped: ge.Action == "skip",
+			if ge.Action == "fail" {
+				broken[ge.Package] = true
+			}
+
+			switch {
+			case ge.Action == "fail" && !reported:
+				count++
+				failed++
+				ch <- Event{
+					Type:   TypeUnknownFail,
+					Test:   label,
+					Count:  count,
+					Output: strings.Join(outputs, ""),
+				}
+				end(true, false)
+			case len(asserts) == 0 && isBlock:
+				end(false, true)
+			case len(asserts) == 0:
+				count++
+				end(false, false)
 			}
 		}
 	}
@@ -198,10 +269,48 @@ func parse(r io.Reader, total int, ch chan<- Event) {
 
 // decodeTestName converts "TestFoo/scope:_bar_baz" → "scope: bar baz".
 func decodeTestName(test string) string {
-	if i := strings.LastIndex(test, "/"); i >= 0 {
+	if i := strings.Index(test, "/"); i >= 0 {
 		test = test[i+1:]
 	}
 	return strings.ReplaceAll(test, "_", " ")
+}
+
+func isLast(outputs []string) bool {
+	return strings.Contains(strings.Join(outputs, ""), "TAPE_LAST:")
+}
+
+func blockOf(block, count int) int {
+	if block == count {
+		return 0
+	}
+	return block
+}
+
+type assert struct {
+	tape *tapeLine
+	at   string
+}
+
+func parseAsserts(outputs []string) ([]assert, bool) {
+	var asserts []assert
+	isBlock := false
+	previous := ""
+	for _, line := range strings.Split(strings.Join(outputs, ""), "\n") {
+		switch {
+		case strings.Contains(line, "TAPE_BLOCK:"):
+			isBlock = true
+		case strings.HasSuffix(strings.TrimSpace(line), "TAPE_OK:"):
+			asserts = append(asserts, assert{})
+		default:
+			if tape, at := parseTapeLine([]string{previous, line}); tape != nil {
+				asserts = append(asserts, assert{tape, at})
+				previous = ""
+				continue
+			}
+			previous = line
+		}
+	}
+	return asserts, isBlock
 }
 
 // parseTapeLine scans output lines for a TAPE: JSON sentinel.

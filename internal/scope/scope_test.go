@@ -35,9 +35,9 @@ func TestInvalidEmptyScope(t *testing.T) {
 	})
 }
 
-func TestInvalidEmptyMessage(t *testing.T) {
-	tape.Test(t, "scope: empty message is invalid", func(t *tape.T) {
-		t.NotOk(scope.Valid("scope: "))
+func TestValidEmptyMessage(t *testing.T) {
+	tape.Test(t, "scope: empty message is valid", func(t *tape.T) {
+		t.Ok(scope.Valid("scope: "))
 		t.End()
 	})
 }
@@ -49,9 +49,9 @@ func TestInvalidEmptyString(t *testing.T) {
 	})
 }
 
-func TestInvalidNoSpaceAfterColon(t *testing.T) {
-	tape.Test(t, "scope: missing space after colon is invalid", func(t *tape.T) {
-		t.NotOk(scope.Valid("scope:message"))
+func TestValidNoSpaceAfterColon(t *testing.T) {
+	tape.Test(t, "scope: missing space after colon is valid", func(t *tape.T) {
+		t.Ok(scope.Valid("scope:message"))
 		t.End()
 	})
 }

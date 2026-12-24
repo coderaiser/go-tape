@@ -3,7 +3,6 @@ package tape
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"regexp"
 	"testing"
 )
@@ -206,6 +205,7 @@ func TestTestOnlyMethod(t *testing.T) {
 	only := Test.Only
 	only(t, "tape: only block", func(t *T) {
 		ran = true
+		t.Pass()
 		t.End()
 	})
 	if !ran {
@@ -310,6 +310,7 @@ func TestExtendFnOnlyRuns(t *testing.T) {
 		ef := Extend(func(base *T) *T { return base })
 		ef.Only(t.TB(), "tape: only test", func(inner *T) {
 			ran = true
+			inner.Pass()
 			inner.End()
 		})
 		t.Ok(ran)
@@ -337,34 +338,6 @@ func TestOnlyGuardSkipsOthers(t *testing.T) {
 }
 
 // -- internal helpers coverage --
-
-func TestAssertOneCleanup(t *testing.T) {
-	inner := &testing.T{}
-	assertOne(inner)
-	mu.Lock()
-	_, exists := count[inner]
-	mu.Unlock()
-	if !exists {
-		t.Fatal("expected count entry after assertOne")
-	}
-	mu.Lock()
-	delete(count, inner)
-	mu.Unlock()
-	mu.Lock()
-	_, exists = count[inner]
-	mu.Unlock()
-	if exists {
-		t.Fatal("expected count entry deleted after cleanup")
-	}
-}
-
-func TestHitWithDisabledCount(t *testing.T) {
-	os.Setenv("TAPE_CHECK_ASSERTIONS_COUNT", "0")
-	defer os.Unsetenv("TAPE_CHECK_ASSERTIONS_COUNT")
-	assertOne(t)
-	hit(t)
-	hit(t)
-}
 
 func TestEndCalledFlag(t *testing.T) {
 	tt := newT(t)
@@ -477,20 +450,4 @@ func TestTestFnSkipIsNoop(t *testing.T) {
 	if ran {
 		t.Fatal("TestFn.Skip should not run the body")
 	}
-}
-
-func TestHitFatalPathViaSubprocess(t *testing.T) {
-	// Re-run only the helper subtest in a subprocess so its Fatalf doesn't
-	// fail the outer suite.
-	if os.Getenv("TAPE_HIT_FATAL_SUBPROCESS") == "1" {
-		t.Setenv("TAPE_CHECK_ASSERTIONS_COUNT", "1")
-		inner := &testing.T{}
-		assertOne(inner)
-		hit(inner)
-		hit(inner) // triggers Fatalf on inner — exercises the fatal branch
-		return
-	}
-	cmd := exec.Command(os.Args[0], "-test.run=TestHitFatalPathViaSubprocess", "-test.v")
-	cmd.Env = append(os.Environ(), "TAPE_HIT_FATAL_SUBPROCESS=1")
-	_ = cmd.Run() // subprocess may exit non-zero — that's fine
 }

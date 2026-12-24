@@ -11,22 +11,18 @@ import (
 // to every fail block (used in CI mode).
 type FailFormatter struct {
 	*formatter_tap.TAPFormatter
-	currentTest string
 }
 
 func New() *FailFormatter {
 	return &FailFormatter{TAPFormatter: formatter_tap.New()}
 }
 
-// Event stores the current test name and suppresses passing output.
 func (f *FailFormatter) Event(e stream.Event) string {
 	switch e.Type {
 	case stream.TypeTestEnd:
-		f.currentTest = e.Test
-		return "" // suppress passing output
+		return ""
 	case stream.TypeFail, stream.TypeUnknownFail:
-		header := fmt.Sprintf("# %s\n", f.currentTest)
-		return header + f.TAPFormatter.Event(e)
+		return fmt.Sprintf("# %s\n", e.Test) + f.TAPFormatter.Event(e)
 	default:
 		return f.TAPFormatter.Event(e)
 	}

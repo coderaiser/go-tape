@@ -43,6 +43,7 @@ func (f *TimeFormatter) Event(e stream.Event) string {
 	s := int(elapsed.Seconds()) % 60
 	timeStr := fmt.Sprintf("%s %02d:%02d", f.clock, m, s)
 
+	e.Count = formatter_progress_bar.Position(e)
 	failStr := formatter_progress_bar.OkEmoji
 	if e.Failed > 0 {
 		failStr = fmt.Sprintf("\033[31m%d\033[0m", e.Failed)

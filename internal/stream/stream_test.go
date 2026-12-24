@@ -759,3 +759,18 @@ func TestStreamRunStartError(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParsePackageFailureAfterTestFailure(t *testing.T) {
+	input := `{"Action":"fail","Package":"p","Test":"TestA/x:_a"}
+{"Action":"fail","Package":"p"}
+`
+	types := ""
+	for e := range Parse(strings.NewReader(input), 1) {
+		types += e.Type + " "
+	}
+
+	Test(t, "stream: a package with a failed test has no package-error", func(t *T) {
+		t.NotMatch(types, "package-error")
+		t.End()
+	})
+}

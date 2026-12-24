@@ -41,9 +41,9 @@ func TestCheckAssertionsCountDisabled(t *testing.T) {
 }
 
 func TestCheckEndDefault(t *testing.T) {
-	tape.Test(t, "config: CheckEnd defaults to true", func(t *tape.T) {
+	tape.Test(t, "config: CheckEnd defaults to false", func(t *tape.T) {
 		t.Setenv("TAPE_CHECK_END", "")
-		t.Ok(config.CheckEnd())
+		t.NotOk(config.CheckEnd())
 		t.End()
 	})
 }
