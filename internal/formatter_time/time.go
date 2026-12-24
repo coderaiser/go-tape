@@ -56,6 +56,6 @@ func (f *TimeFormatter) Event(e stream.Event) string {
 	truncName := formatter_progress_bar.Truncate(e.Test, 30)
 	line := fmt.Sprintf("%s %d%% | %s | %d/%d | %s | %s",
 		bar, pct, failStr, e.Count, e.Total, timeStr, truncName)
-	fmt.Fprintf(f.w, "\r%s", line)
+	fmt.Fprint(f.w, formatter_progress_bar.DrawLine(line))
 	return ""
 }

@@ -93,7 +93,7 @@ func (f *ProgressBarFormatter) Event(e stream.Event) string {
 			if visibleLen(line) > width {
 				line = truncateANSI(line, width)
 			}
-			fmt.Fprintf(os.Stderr, "\r%s", line)
+			fmt.Fprint(os.Stderr, DrawLine(line))
 		}
 		return ""
 
@@ -138,7 +138,7 @@ func (f *ProgressBarFormatter) Event(e stream.Event) string {
 // End clears the progress bar and flushes all buffered output + summary.
 func (f *ProgressBarFormatter) End(passed, failed, skipped int) string {
 	if f.show {
-		fmt.Fprintf(os.Stderr, "\r\033[2K\033[?25h")
+		fmt.Fprint(os.Stderr, "\r\033[2K\033[?7h\033[?25h")
 	}
 
 	lines := []string{}
@@ -299,6 +299,10 @@ func Position(e stream.Event) int {
 		return e.Block
 	}
 	return e.Count
+}
+
+func DrawLine(line string) string {
+	return "\033[?7l\r" + line + "\033[K"
 }
 
 // RenderBar exported for time formatter

@@ -25,7 +25,7 @@ func TestTimeEventTestEndWritesCR(t *testing.T) {
 		var buf strings.Builder
 		f := formatter_time.New(10, &buf)
 		f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Total: 10})
-		t.Match(buf.String(), regexp.MustCompile(`^\r`))
+		t.Match(buf.String(), regexp.MustCompile(`^\x1b\[\?7l\r`))
 		t.End()
 	})
 }
