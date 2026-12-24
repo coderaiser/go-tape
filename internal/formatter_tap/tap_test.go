@@ -86,7 +86,7 @@ func TestTAPFailWithOutput(t *testing.T) {
 			Operator: "should equal", Result: "got", Expected: "want",
 			Output: cut,
 		})
-		t.Equal(result, "not ok 1 scope: foo\n  ---\n    operator: should equal\n"+cut+"  ...\n\n")
+		t.Equal(result, "not ok 1 scope: foo\n  ---\n    operator: should equal\n"+cut+"  ...\n")
 		t.End()
 	})
 }

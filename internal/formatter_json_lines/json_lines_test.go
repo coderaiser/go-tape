@@ -82,3 +82,30 @@ func TestJLEndType(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestJLPartialTestEnd(t *testing.T) {
+	Test(t, "formatter-json-lines: one line for a test case", func(t *T) {
+		f := formatter_json_lines.New(1)
+		result := f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 1, Partial: true})
+		t.Equal(result, "")
+		t.End()
+	})
+}
+
+func TestJLTotalStays(t *testing.T) {
+	Test(t, "formatter-json-lines: the total does not grow with the count", func(t *T) {
+		f := formatter_json_lines.New(1)
+		result := f.Event(stream.Event{Type: stream.TypeTestEnd, Test: "scope: foo", Count: 2})
+		t.Match(result, `"total":1`)
+		t.End()
+	})
+}
+
+func TestJLFailOperator(t *testing.T) {
+	Test(t, "formatter-json-lines: the fail operator has no result and expected", func(t *T) {
+		f := formatter_json_lines.New(1)
+		f.Event(stream.Event{Type: stream.TypeFail, Test: "scope: foo", Count: 1, Operator: "fail"})
+		t.NotMatch(f.End(0, 1, 0), `"result"|"expected"`)
+		t.End()
+	})
+}

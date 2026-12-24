@@ -41,6 +41,7 @@ type Event struct {
 	Fail    bool   `json:"fail,omitempty"`
 	Block   int    `json:"block,omitempty"`
 	Empty   bool   `json:"empty,omitempty"`
+	Partial bool   `json:"partial,omitempty"`
 
 	// fail fields (from TAPE: sentinel)
 	Message    string `json:"message,omitempty"`
@@ -175,6 +176,25 @@ type parser struct {
 	broken   map[string]bool
 	reported map[string]bool
 	names    map[string]string
+	holding  bool
+	held     []Event
+}
+
+func (p *parser) send(e Event) {
+	if p.holding {
+		p.held = append(p.held, e)
+		return
+	}
+	p.ch <- e
+}
+
+func (p *parser) release() {
+	last := len(p.held) - 1
+	for i, e := range p.held {
+		e.Partial = e.Type == TypeTestEnd && i != last
+		p.ch <- e
+	}
+	p.held, p.holding = nil, false
 }
 
 func (p *parser) packageEvent(ge goEvent) {
@@ -260,14 +280,14 @@ func (p *parser) unknown(pkg, label string, outputs []string) {
 	p.count++
 	p.failed++
 	p.block++
-	p.ch <- Event{
+	p.send(Event{
 		Type:     TypeUnknownFail,
 		Test:     label,
 		Package:  pkg,
 		Count:    p.count,
 		Operator: "fail",
 		Output:   userOutput(outputs),
-	}
+	})
 	p.end(label, true, false)
 }
 
@@ -275,11 +295,11 @@ func (p *parser) passed(label, message string) {
 	if message == "" {
 		message = label
 	}
-	p.ch <- p.testEnd(label, message, false, false)
+	p.send(p.testEnd(label, message, false, false))
 }
 
 func (p *parser) end(label string, fail, empty bool) {
-	p.ch <- p.testEnd(label, "", fail, empty)
+	p.send(p.testEnd(label, "", fail, empty))
 }
 
 func (p *parser) testEnd(label, message string, fail, empty bool) Event {
@@ -311,9 +331,12 @@ func (p *parser) subtest(ge goEvent, outputs []string) {
 	}
 
 	if ge.Action == "skip" {
-		p.ch <- Event{Type: TypeTestEnd, Test: label, Count: p.count, Total: p.total, Failed: p.failed, Skipped: true}
+		p.send(Event{Type: TypeTestEnd, Test: label, Count: p.count, Total: p.total, Failed: p.failed, Skipped: true})
 		return
 	}
+
+	p.holding = true
+	defer p.release()
 
 	p.block++
 	if isLast(outputs) {
@@ -335,11 +358,11 @@ func (p *parser) subtest(ge goEvent, outputs []string) {
 
 	p.started(ge.Package, label, parsed.isBlock)
 	for _, comment := range parsed.comments {
-		p.ch <- Event{Type: TypeComment, Test: label, Message: comment}
+		p.send(Event{Type: TypeComment, Test: label, Message: comment})
 	}
 	if parsed.name != nil {
 		if out := userOutput(outputs); out != "" {
-			p.ch <- Event{Type: TypeOutput, Test: label, Output: out}
+			p.send(Event{Type: TypeOutput, Test: label, Output: out})
 		}
 	}
 
@@ -350,7 +373,7 @@ func (p *parser) subtest(ge goEvent, outputs []string) {
 			continue
 		}
 		p.failed++
-		p.ch <- Event{
+		p.send(Event{
 			Type:       TypeFail,
 			Test:       label,
 			Package:    ge.Package,
@@ -362,7 +385,7 @@ func (p *parser) subtest(ge goEvent, outputs []string) {
 			Output:     a.tape.Output,
 			At:         a.at,
 			ErrorStack: a.tape.Stack,
-		}
+		})
 		p.end(label, true, false)
 	}
 
@@ -381,7 +404,7 @@ func (p *parser) subtest(ge goEvent, outputs []string) {
 
 func (p *parser) started(pkg, label string, isBlock bool) {
 	if isBlock {
-		p.ch <- Event{Type: TypeTest, Test: label, Package: pkg}
+		p.send(Event{Type: TypeTest, Test: label, Package: pkg})
 	}
 }
 
@@ -398,7 +421,7 @@ func (p *parser) duplicate(pkg, label string, name *testName) {
 	p.count++
 	p.failed++
 	message := fmt.Sprintf("Duplicate at file://%s", first)
-	p.ch <- Event{
+	p.send(Event{
 		Type:       TypeFail,
 		Test:       label,
 		Package:    pkg,
@@ -407,7 +430,7 @@ func (p *parser) duplicate(pkg, label string, name *testName) {
 		Operator:   "fail",
 		At:         name.At,
 		ErrorStack: fmt.Sprintf("Error: %s\n    at %s", message, name.At),
-	}
+	})
 	p.end(label, true, false)
 }
 

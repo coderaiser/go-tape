@@ -78,7 +78,7 @@ func Block(e stream.Event, stack bool) string {
 		sb.WriteString("    stack: |-\n")
 		writeIndented(&sb, "      ", e.ErrorStack)
 	}
-	sb.WriteString("  ...\n\n")
+	sb.WriteString("  ...\n")
 	return sb.String()
 }
 
@@ -124,8 +124,7 @@ func (f *TAPFormatter) End(passed, failed, skipped int) string {
 	}
 	sb.WriteString("\n")
 	if failed == 0 {
-		sb.WriteString("# ok\n")
+		sb.WriteString("# ok\n\n")
 	}
-	sb.WriteString("\n")
 	return sb.String()
 }

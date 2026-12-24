@@ -29,15 +29,15 @@ type testLine struct {
 }
 
 type failLine struct {
-	Test       string `json:"test"`
-	At         string `json:"at"`
-	Count      int    `json:"count"`
-	Message    string `json:"message"`
-	Operator   string `json:"operator"`
-	Result     string `json:"result"`
-	Expected   string `json:"expected"`
-	ErrorStack string `json:"errorStack"`
-	Output     string `json:"output"`
+	Test       string  `json:"test"`
+	At         string  `json:"at"`
+	Count      int     `json:"count"`
+	Message    string  `json:"message"`
+	Operator   string  `json:"operator"`
+	Result     *string `json:"result,omitempty"`
+	Expected   *string `json:"expected,omitempty"`
+	ErrorStack string  `json:"errorStack"`
+	Output     string  `json:"output"`
 }
 
 type endLine struct {
@@ -55,19 +55,24 @@ func line(value any) string {
 func (f *JSONLinesFormatter) Event(e stream.Event) string {
 	switch e.Type {
 	case stream.TypeTestEnd:
-		if e.Skipped || os.Getenv("TAPE_JSON_LINES_FAIL") != "" {
+		if e.Skipped || e.Partial || os.Getenv("TAPE_JSON_LINES_FAIL") != "" {
 			return ""
 		}
-		return line(testLine{e.Count, max(f.total, e.Count), e.Failed, e.Test})
+		return line(testLine{e.Count, f.total, e.Failed, e.Test})
 	case stream.TypeFail, stream.TypeUnknownFail:
+		var result, expected *string
+		if e.Operator != "fail" {
+			actual, wanted := formatter_tap.Value(e.Result), formatter_tap.Value(e.Expected)
+			result, expected = &actual, &wanted
+		}
 		f.failures.WriteString(line(failLine{
 			Test:       e.Test,
 			At:         e.At,
 			Count:      e.Count,
 			Message:    formatter_tap.Message(e),
 			Operator:   e.Operator,
-			Result:     formatter_tap.Value(e.Result),
-			Expected:   formatter_tap.Value(e.Expected),
+			Result:     result,
+			Expected:   expected,
 			ErrorStack: e.ErrorStack,
 			Output:     e.Output,
 		}))

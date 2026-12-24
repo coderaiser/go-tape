@@ -114,3 +114,21 @@ func TestGapsHooks(t *testing.T) {
 		t.DeepEqual(silent, []Event{{Type: TypeExit, Package: "p"}})
 	})
 }
+
+func TestGapsPartial(t *testing.T) {
+	line := func(action, output string) string {
+		return `{"Action":"` + action + `","Package":"p","Test":"TestA/a:_b","Output":"` + output + `"}` + "\n"
+	}
+	input := line("output", `TAPE_OK:{\"message\":\"one\"}\n`) + line("output", `TAPE_OK:{\"message\":\"two\"}\n`) + line("pass", "")
+
+	var partial []bool
+	for _, e := range events(input, 1) {
+		if e.Type == TypeTestEnd {
+			partial = append(partial, e.Partial)
+		}
+	}
+
+	Test(t, "stream: only the last assertion ends the test case", func(t *T) {
+		t.DeepEqual(partial, []bool{true, false})
+	})
+}
