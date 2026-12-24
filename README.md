@@ -121,7 +121,8 @@ func TestParser(t *testing.T) {
 }
 ```
 
-`tape` detects `Test.Only` calls via AST scan and passes a `-run` filter to `go test` automatically. No changes to the test command needed.
+`tape` finds `Test.Only` calls in the source and passes the names to the test binary in `TAPE_ONLY`.
+When a name is not a string literal, `tape` first runs the tests once only to collect the names.
 
 ### Test.Skip
 
@@ -165,6 +166,51 @@ func TestFiles(t *testing.T) {
 }
 ```
 
+### Options for one test
+
+```go
+Test(t, "parser: slow", func(t *T) {
+    t.Ok(true)
+    t.End()
+}, Options{Timeout: time.Minute, CheckAssertionsCount: CheckOff})
+```
+
+### Messages, stubs and named operators
+
+Each operator accepts an optional message: `t.Equal(result, expected, "should be the same")`.
+
+```go
+fn := stub.New().WithName("fn")
+fn.Call(1)
+
+t.CalledWith(fn, []any{1})
+```
+
+Stub operators: `CalledWith`, `CalledWithNoArgs`, `NotCalled`, `CalledOnce`, `CalledTwice`, `CalledCount`,
+`CalledBefore`, `CalledAfter`, `CalledInOrder`.
+
+An extension reports a named operator with `t.Operator("isThree", BuiltinOperators.Equal(value, 3))`, where the second argument is a `Result`.
+
+### Run state
+
+`IsOnlyTests`, `IsSkipTests` and `IsFailTests` report the state of the test binary.
+Register callbacks with `CallWhenTestsEnds` and use `os.Exit(Main(m))` in `TestMain`.
+
+## Custom formatters
+
+`tape -f name` starts `tape-formatter-name` from `PATH` and writes each event to its stdin as one JSON line.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | passed, or no file matches |
+| `1` | tests failed |
+| `2` | stopped with Ctrl+C |
+| `3` | build, load or unhandled error |
+| `4` | invalid option or format |
+| `5` | skipped tests with `TAPE_CHECK_SKIPPED=1` |
+
 ## CLI
 
 ```
@@ -186,7 +232,7 @@ Options:
 | Variable | Description |
 |---|---|
 | `TAPE_PROGRESS_BAR` | Force progress bar on (`1`) or off (`0`) |
-| `TAPE_PROGRESS_BAR_MIN` | Minimum test count to show progress bar (default: `10`) |
+| `TAPE_PROGRESS_BAR_MIN` | Minimum test count to show progress bar (default: `100`) |
 | `TAPE_PROGRESS_BAR_COLOR` | Progress bar color — hex (`#f9d472`) or ANSI escape |
 | `TAPE_PROGRESS_BAR_STACK` | Set to `0` to hide error stack traces |
 | `TAPE_TERM_WIDTH` | Override terminal width for the progress bar |
@@ -195,6 +241,12 @@ Options:
 | `TAPE_CHECK_ASSERTIONS_COUNT` | Set to `0` to allow more than one assertion per test |
 | `TAPE_CHECK_END` | Set to `1` to require `t.End()` |
 | `TAPE_CHECK_SKIPPED` | Set to `1` to exit with error when skipped tests exist |
+| `TAPE_CHECK_DUPLICATES` | Set to `0` to disable the duplicate check |
+| `TAPE_TIME` | Force the `time` bar on (`1`) or off (`0`) |
+| `TAPE_TIME_MIN` | Minimum test count to show the `time` bar (default: `100`) |
+| `TAPE_TIME_COLOR` | Color of the `time` bar |
+| `TAPE_TIME_STACK` | Set to `0` to hide error stack traces |
+| `TAPE_JSON_LINES_FAIL` | Set to `1` to print only failures and the summary in `json-lines` |
 | `TAPE_TIME_CLOCK` | Override the clock emoji used by the `time` formatter |
 
 ## Ctrl+C
