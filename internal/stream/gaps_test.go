@@ -87,3 +87,11 @@ func TestGapsStart(t *testing.T) {
 		t.Equal(list, "package-error")
 	})
 }
+
+func TestGapsNested(t *testing.T) {
+	nested := events(out("T/a/b", `TAPE_NAME:{\"name\":\"b\"}`)+action("pass", "T/a/b"), 1)
+
+	Test(t, "stream: a nested subtest is not counted", func(t *T) {
+		t.Equal(kinds(nested), "")
+	})
+}
