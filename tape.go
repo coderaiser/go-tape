@@ -42,11 +42,12 @@ func isExcluded(name string) bool {
 	return onlyName != "" && name != onlyName
 }
 
-func validate(name string, assertions int) string {
-	if config.CheckScopes() && !scope.Valid(name) {
+func validate(name string, assertions int, options ...Options) string {
+	option := merge(options)
+	if option.CheckScopes.enabled(config.CheckScopes()) && !scope.Valid(name) {
 		return fmt.Sprintf("Scope should be defined before first colon: 'scope: subject', received: '%s'", name)
 	}
-	if !config.CheckAssertionsCount() || assertions == 1 {
+	if !option.CheckAssertionsCount.enabled(config.CheckAssertionsCount()) || assertions == 1 {
 		return ""
 	}
 	if assertions > 1 {
@@ -58,7 +59,7 @@ func validate(name string, assertions int) string {
 // TestFn is a callable type for running subtests.
 // Being a named type allows .Skip() and .Only() methods to be attached,
 // enabling Test.Skip(t, name, fn) and Test.Only(t, name, fn) syntax.
-type TestFn func(t *testing.T, name string, fn func(t *T))
+type TestFn func(t *testing.T, name string, fn func(t *T), options ...Options)
 
 // Skip marks the subtest as skipped without running its body.
 // Use as Test.Skip(t, name, fn).
@@ -67,18 +68,18 @@ type TestFn func(t *testing.T, name string, fn func(t *T))
 // reported in the summary as `# skip N`. Implemented by registering a
 // skipping subtest so a --- SKIP event reaches the runner; the parent
 // test is not affected.
-func (f TestFn) Skip(t *testing.T, name string, _ func(t *T)) {
+func (f TestFn) Skip(t *testing.T, name string, _ func(t *T), _ ...Options) {
 	t.Helper()
 	skipTest(t, name)
 }
 
 // Only runs a single subtest, skipping all others.
 // Use as Test.Only(t, name, fn).
-func (f TestFn) Only(t *testing.T, name string, fn func(t *T)) {
+func (f TestFn) Only(t *testing.T, name string, fn func(t *T), options ...Options) {
 	t.Helper()
 	setOnlyName(name)
 	t.Cleanup(func() { setOnlyName("") })
-	f(t, name, fn)
+	f(t, name, fn, options...)
 }
 
 func skipTest(t *testing.T, name string) {
@@ -94,7 +95,7 @@ func encode(value any) string {
 	return string(b)
 }
 
-var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
+var Test TestFn = func(t *testing.T, name string, fn func(t *T), options ...Options) {
 	t.Helper()
 
 	if isExcluded(name) {
@@ -107,6 +108,7 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 		return
 	}
 
+	option := merge(options)
 	at, _ := trace(0)
 
 	t.Run(name, func(t *testing.T) {
@@ -118,7 +120,7 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 				Name      string `json:"name"`
 				At        string `json:"at"`
 				Duplicate bool   `json:"duplicate"`
-			}{name, at, config.CheckDuplicates()}))
+			}{name, at, option.CheckDuplicates.enabled(config.CheckDuplicates())}))
 		}
 		if last {
 			t.Log("TAPE_LAST:")
@@ -140,7 +142,10 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 			fn(tt)
 		}()
 
-		timeout := config.Timeout()
+		timeout := option.Timeout
+		if timeout == 0 {
+			timeout = config.Timeout()
+		}
 
 		select {
 		case <-done:
@@ -165,7 +170,7 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T)) {
 			return
 		}
 
-		if message := validate(name, tt.assertions); message != "" {
+		if message := validate(name, tt.assertions, option); message != "" {
 			result := operator.Fail(message)
 			result.At = at
 			tt.Report(result)

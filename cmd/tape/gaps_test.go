@@ -36,9 +36,11 @@ func TestGapsRun(t *testing.T) {
 	expect("gaps: ok shows the assertion message", gaps, "ok 1 should be truthy")
 	expect("gaps: a duplicate from a loop fails", gaps, "not ok 4 Duplicate at file://")
 	expect("gaps: a plain failure keeps its message", gaps, "plain failure")
+	expect("gaps: a custom message", gaps, "my message")
 	expect("gaps: a location in a sub package", gaps, "testdata/gaps/sub/gaps_test.go:")
 	expect("gaps: a diff is in the block", gaps, "diff: |-")
 	expect("gaps: a panic is a failure", gaps, "Error: boom")
+	expect("gaps: a timeout is a failure", gaps, "timeout")
 	expect("gaps: a crash of the binary is a failure", crash, "panic: in a goroutine")
 
 	Test(t, "gaps: a crash exits 1", func(t *T) {

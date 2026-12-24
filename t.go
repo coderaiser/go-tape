@@ -106,6 +106,27 @@ func (tt *T) hit() bool {
 	return false
 }
 
+func (tt *T) assert(r Result, message []string) {
+	tt.t.Helper()
+	tt.Report(named(r, message))
+}
+
+func named(r Result, message []string) Result {
+	if len(message) > 0 {
+		r.Message = message[0]
+	}
+	return r
+}
+
+func (tt *T) Operator(name string, r Result) {
+	tt.t.Helper()
+	if !tt.hit() {
+		return
+	}
+	r.Operator = name
+	tt.Report(r)
+}
+
 // ReportCustom records a custom operator result and counts it against the
 // one-assertion-per-block guard. Extension packages use it to report named
 // operators such as transform, noTransform, report and noReport.
@@ -127,79 +148,79 @@ func (tt *T) ReportCustom(ok bool, operatorName, output string, got, expected an
 // Equal asserts result == expected using strict equality.
 // For primitives and pointers only.
 // Use DeepEqual for structs, slices, and maps.
-func (tt *T) Equal(result, expected any) {
+func (tt *T) Equal(result, expected any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.Equal(result, expected))
+	tt.assert(operator.Equal(result, expected), message)
 }
 
 // NotEqual asserts result != expected.
 // For primitives and pointers only.
-func (tt *T) NotEqual(result, expected any) {
+func (tt *T) NotEqual(result, expected any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.NotEqual(result, expected))
+	tt.assert(operator.NotEqual(result, expected), message)
 }
 
 // DeepEqual asserts deep equality using reflect.DeepEqual.
 // Use for structs, slices, and maps.
-func (tt *T) DeepEqual(result, expected any) {
+func (tt *T) DeepEqual(result, expected any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.DeepEqual(result, expected))
+	tt.assert(operator.DeepEqual(result, expected), message)
 }
 
 // NotDeepEqual asserts values are not deeply equal.
-func (tt *T) NotDeepEqual(result, expected any) {
+func (tt *T) NotDeepEqual(result, expected any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.NotDeepEqual(result, expected))
+	tt.assert(operator.NotDeepEqual(result, expected), message)
 }
 
 // Ok asserts result is truthy.
-func (tt *T) Ok(result any) {
+func (tt *T) Ok(result any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.Ok(result))
+	tt.assert(operator.Ok(result), message)
 }
 
 // NotOk asserts result is falsy.
-func (tt *T) NotOk(result any) {
+func (tt *T) NotOk(result any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.NotOk(result))
+	tt.assert(operator.NotOk(result), message)
 }
 
 // Match asserts result matches pattern.
 // pattern may be a string or *regexp.Regexp.
-func (tt *T) Match(result string, pattern any) {
+func (tt *T) Match(result string, pattern any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.Match(result, pattern))
+	tt.assert(operator.Match(result, pattern), message)
 }
 
 // NotMatch asserts result does not match pattern.
 // pattern may be a string or *regexp.Regexp.
-func (tt *T) NotMatch(result string, pattern any) {
+func (tt *T) NotMatch(result string, pattern any, message ...string) {
 	tt.t.Helper()
 	if !tt.hit() {
 		return
 	}
-	tt.Report(operator.NotMatch(result, pattern))
+	tt.assert(operator.NotMatch(result, pattern), message)
 }
 
 // Pass generates an unconditional passing assertion.

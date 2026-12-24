@@ -11,11 +11,12 @@ func TestGapsBranches(t *testing.T) {
 	quiet.at = "a_test.go:1"
 	quiet.emit(operator.Fail("x"), "", "")
 	quiet.closed.Store(true)
-	quiet.Equal(1, 2)
+	quiet.Operator("x", operator.Fail("x"))
+	quiet.assert(operator.Fail("x"), nil)
 
 	other := recorded()
 	other.ended = true
-	other.Ok(true)
+	other.Operator("x", operator.Fail("x"))
 
 	_, empty := trace(100)
 

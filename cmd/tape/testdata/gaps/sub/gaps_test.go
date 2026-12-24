@@ -3,6 +3,7 @@ package sub
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	. "github.com/coderaiser/go-tape"
 )
@@ -23,10 +24,12 @@ func TestPlain(t *testing.T) {
 
 func TestFailures(t *testing.T) {
 	Test(t, "gaps: equal", func(t *T) {
-		t.Equal(1, 2)
+		t.Equal(1, 2, "my message")
 	})
 	Test(t, "gaps: panic", func(t *T) {
 		panic("boom")
 	})
-
+	Test(t, "gaps: slow", func(t *T) {
+		select {}
+	}, Options{Timeout: time.Millisecond})
 }
