@@ -190,9 +190,7 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T), options ...Opti
 		}
 
 		if message := validate(name, tt.assertions, option); message != "" {
-			result := operator.Fail(message)
-			result.At = at
-			tt.Report(result)
+			tt.emit(operator.Fail(message), at, noStack)
 		}
 	})
 }

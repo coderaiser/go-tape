@@ -41,3 +41,12 @@ func TestGapsBranches(t *testing.T) {
 		t.DeepEqual([]any{IsOnlyTests(), empty, indent(empty), errorLine("Error: x")}, []any{true, "", "", "Error: x"})
 	})
 }
+
+func TestNoStack(t *testing.T) {
+	Test(t, "coverage: a failure with no stack", func(t *T) {
+		tt := recorded()
+		tt.emit(Result{}, "a_test.go:1", noStack)
+		t.Ok(tt.TB().Failed())
+		t.End()
+	})
+}

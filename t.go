@@ -11,6 +11,8 @@ import (
 	"github.com/coderaiser/go-tape/internal/operator"
 )
 
+const noStack = "-"
+
 // T wraps *testing.T with supertape-compatible assertions.
 type T struct {
 	t          *testing.T
@@ -62,7 +64,10 @@ func (tt *T) emit(r Result, at, stack string) {
 	if at == "" {
 		at = tt.at
 	}
-	if stack == "" && at != "" {
+	switch {
+	case stack == noStack:
+		stack = ""
+	case stack == "" && at != "":
 		stack = "at " + at
 	}
 	tt.sentinel("TAPE:", struct {

@@ -107,3 +107,12 @@ func TestParityDuplicateOrder(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityValidationStack(t *testing.T) {
+	result := runTape("-f", "json-lines", "./testdata/counting/...")
+
+	Test(t, "main: validation: a failure has no stack frame", func(t *T) {
+		t.Match(result.out, `"errorStack":"Error: Only one assertion per test allowed, looks like you have more\\n"`)
+		t.End()
+	})
+}
