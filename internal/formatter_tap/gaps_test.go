@@ -29,3 +29,10 @@ func TestGaps(t *testing.T) {
 		t.DeepEqual([]string{formatter_tap.Value(1), formatter_tap.Value(func() {})}[0], "1")
 	})
 }
+
+func TestOutputPlain(t *testing.T) {
+	Test(t, "formatter-tap: an output with no diff stays", func(t *T) {
+		t.Equal(formatter_tap.Output("plain"), "plain")
+		t.End()
+	})
+}

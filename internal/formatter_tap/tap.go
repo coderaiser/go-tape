@@ -60,8 +60,7 @@ func Block(e stream.Event, stack bool) string {
 	}
 	switch {
 	case isDiff(e.Output):
-		sb.WriteString("      diff: |-\n")
-		writeIndented(&sb, "      ", e.Output)
+		sb.WriteString(Output(e.Output) + "\n")
 	case e.Type == stream.TypeUnknownFail && e.Output != "":
 		sb.WriteString("    output: |-\n")
 		writeIndented(&sb, "      ", e.Output)
@@ -94,6 +93,16 @@ func Value(value any) string {
 }
 
 var diffLine = regexp.MustCompile("(?m)^(\x1b\\[3[12]m)?[-+] ")
+
+func Output(output string) string {
+	if !isDiff(output) {
+		return output
+	}
+	var sb strings.Builder
+	sb.WriteString("      diff: |-\n")
+	writeIndented(&sb, "      ", output)
+	return strings.TrimRight(sb.String(), "\n")
+}
 
 func isDiff(output string) bool {
 	return diffLine.MatchString(output)

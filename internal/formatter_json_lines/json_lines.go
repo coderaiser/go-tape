@@ -74,7 +74,7 @@ func (f *JSONLinesFormatter) Event(e stream.Event) string {
 			Result:     result,
 			Expected:   expected,
 			ErrorStack: e.ErrorStack,
-			Output:     e.Output,
+			Output:     formatter_tap.Output(e.Output),
 		}))
 	case stream.TypeBuildError, stream.TypePackageError:
 		f.failures.WriteString(line(failLine{Test: e.Package, Message: e.Type, Operator: "fail", Output: e.Output}))

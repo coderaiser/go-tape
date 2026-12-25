@@ -152,3 +152,12 @@ func TestParityPanicLocation(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityDiffOutput(t *testing.T) {
+	result := runTape("-f", "json-lines", "./testdata/local/...")
+
+	Test(t, "main: json-lines: output has the diff header", func(t *T) {
+		t.Match(result.out, regexp.MustCompile(`"output":"      diff: \|-\\n      - 1\\n      \+ 2"`))
+		t.End()
+	})
+}
