@@ -80,3 +80,12 @@ func TestParityShortReport(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityNoWorker(t *testing.T) {
+	result := runTape("--no-worker", "-f", "tap", "./testdata/counting/...")
+
+	Test(t, "main: no-worker is accepted", func(t *T) {
+		t.Match(result.out, "# pass 3")
+		t.End()
+	})
+}

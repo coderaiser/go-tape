@@ -26,6 +26,10 @@ flag = "--no-check-duplicates"
 desc = "do not check messages for duplicates"
 
 [[options]]
+flag = "--no-worker"
+desc = "disable worker thread"
+
+[[options]]
 flag = "-c, --coverage [format]"
 desc = "show coverage after tests: lines|code-frame|json-lines"
 

@@ -79,6 +79,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	checkDuplicates := flags.Bool("d", false, "check duplicates")
 	checkScopes := flags.Bool("s", false, "check scopes")
 	checkAssertions := flags.Bool("a", false, "check assertions count")
+	flags.Bool("no-worker", false, "disable worker thread")
 	flags.SetOutput(io.Discard)
 	if err := flags.Parse(args); err != nil {
 		_, _ = fmt.Fprintln(stderr, invalidOption(flags, err))
