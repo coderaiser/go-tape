@@ -104,7 +104,7 @@ func (f *ProgressBarFormatter) Event(e stream.Event) string {
 
 	case stream.TypeFail, stream.TypeUnknownFail:
 		block := formatter_tap.Block(e, f.stackEnv != "0")
-		fmt.Fprintf(&f.out, "\n# %s\n%s %s", e.Test, failEmoji, block)
+		fmt.Fprintf(&f.out, "\n# %s\n%s %s\n", e.Test, failEmoji, block)
 		return ""
 
 	case stream.TypeBuildError:
@@ -133,7 +133,7 @@ func (f *ProgressBarFormatter) End(passed, failed, skipped int) string {
 	lines := []string{}
 	// flush buffered fail output
 	if s := f.out.String(); s != "" {
-		parts := strings.Split(strings.TrimRight(s, "\n"), "\n")
+		parts := strings.Split(strings.TrimSuffix(s, "\n"), "\n")
 		lines = append(lines, parts...)
 	}
 

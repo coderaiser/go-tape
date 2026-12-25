@@ -2,6 +2,7 @@ package formatter_progress_bar
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -531,6 +532,15 @@ func TestIsTerminalPipe(t *testing.T) {
 		defer r.Close()
 		defer w.Close()
 		t.NotOk(IsTerminal(r))
+		t.End()
+	})
+}
+
+func TestProgressBarEmptyLines(t *testing.T) {
+	tape.Test(t, "progress-bar: a failure keeps its empty lines", func(t *tape.T) {
+		f := New(1)
+		f.Event(stream.Event{Type: stream.TypeFail, Test: "a: b", Count: 1})
+		t.Match(f.End(0, 1, 0), regexp.MustCompile(`  \.\.\.\n\n\n1\.\.1`))
 		t.End()
 	})
 }
