@@ -202,7 +202,7 @@ func TestCoverageReportWritesFile(t *testing.T) {
 		dir := t.TB().TempDir()
 		path := dir + "/coverage.lcov"
 		var out, errOut strings.Builder
-		run([]string{"-c", "-r=" + path, "./testdata/covered/..."}, &out, &errOut)
+		run([]string{"-c", "--report=" + path, "./testdata/covered/..."}, &out, &errOut)
 		_, err := os.Stat(path)
 		t.Ok(err == nil)
 		t.End()
@@ -214,7 +214,7 @@ func TestCoverageReportFileNotEmpty(t *testing.T) {
 		dir := t.TB().TempDir()
 		path := dir + "/coverage.lcov"
 		var out, errOut strings.Builder
-		run([]string{"-c", "-r=" + path, "./testdata/covered/..."}, &out, &errOut)
+		run([]string{"-c", "--report=" + path, "./testdata/covered/..."}, &out, &errOut)
 		info, _ := os.Stat(path)
 		t.Ok(info != nil && info.Size() > 0)
 		t.End()

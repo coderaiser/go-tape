@@ -45,12 +45,8 @@ func preprocess(args []string) (coverageOpts, []string) {
 			opts.enabled = true
 			opts.format = strings.TrimPrefix(a, "--coverage=")
 			i++
-		case a == "-r" || a == "--report":
+		case a == "--report":
 			opts.report = true
-			i++
-		case strings.HasPrefix(a, "-r="):
-			opts.report = true
-			opts.path = strings.TrimPrefix(a, "-r=")
 			i++
 		case strings.HasPrefix(a, "--report="):
 			opts.report = true

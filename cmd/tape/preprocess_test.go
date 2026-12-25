@@ -58,7 +58,7 @@ func TestPreprocessCoverageEqualFormat(t *testing.T) {
 
 func TestPreprocessRFlag(t *testing.T) {
 	Test(t, "preprocess: -r sets report enabled", func(t *T) {
-		opts, _ := preprocess([]string{"-r"})
+		opts, _ := preprocess([]string{"--report"})
 		t.Ok(opts.report)
 		t.End()
 	})
@@ -66,7 +66,7 @@ func TestPreprocessRFlag(t *testing.T) {
 
 func TestPreprocessRFlagDefaultPath(t *testing.T) {
 	Test(t, "preprocess: -r defaults path to coverage.lcov", func(t *T) {
-		opts, _ := preprocess([]string{"-r"})
+		opts, _ := preprocess([]string{"--report"})
 		t.Equal(opts.path, "coverage.lcov")
 		t.End()
 	})
@@ -74,7 +74,7 @@ func TestPreprocessRFlagDefaultPath(t *testing.T) {
 
 func TestPreprocessRFlagEqualPath(t *testing.T) {
 	Test(t, "preprocess: -r=lcov.info sets path", func(t *T) {
-		opts, _ := preprocess([]string{"-r=lcov.info"})
+		opts, _ := preprocess([]string{"--report=lcov.info"})
 		t.Equal(opts.path, "lcov.info")
 		t.End()
 	})
@@ -90,7 +90,7 @@ func TestPreprocessReportFlagEqualPath(t *testing.T) {
 
 func TestPreprocessCRCombined(t *testing.T) {
 	Test(t, "preprocess: -c -r sets both enabled and report", func(t *T) {
-		opts, _ := preprocess([]string{"-c", "-r"})
+		opts, _ := preprocess([]string{"-c", "--report"})
 		t.Ok(opts.enabled && opts.report)
 		t.End()
 	})
@@ -106,7 +106,7 @@ func TestPreprocessCoverageReportLong(t *testing.T) {
 
 func TestPreprocessCFlagDoesNotConsumeRFlag(t *testing.T) {
 	Test(t, "preprocess: -c does not eat -r as format value", func(t *T) {
-		opts, _ := preprocess([]string{"-c", "-r"})
+		opts, _ := preprocess([]string{"-c", "--report"})
 		t.Equal(opts.format, "lines")
 		t.End()
 	})
@@ -114,7 +114,7 @@ func TestPreprocessCFlagDoesNotConsumeRFlag(t *testing.T) {
 
 func TestPreprocessRFlagDoesNotConsumePath(t *testing.T) {
 	Test(t, "preprocess: bare -r does not consume next arg as path", func(t *T) {
-		_, rest := preprocess([]string{"-r", "./pkg/..."})
+		_, rest := preprocess([]string{"--report", "./pkg/..."})
 		t.Equal(rest[0], "./pkg/...")
 		t.End()
 	})
@@ -122,7 +122,7 @@ func TestPreprocessRFlagDoesNotConsumePath(t *testing.T) {
 
 func TestPreprocessRestPassthrough(t *testing.T) {
 	Test(t, "preprocess: unknown flags pass through to rest", func(t *T) {
-		_, rest := preprocess([]string{"-f", "tap", "-c", "-r"})
+		_, rest := preprocess([]string{"-f", "tap", "-c", "--report"})
 		t.Equal(rest[0], "-f")
 		t.End()
 	})
@@ -130,7 +130,7 @@ func TestPreprocessRestPassthrough(t *testing.T) {
 
 func TestPreprocessRestLength(t *testing.T) {
 	Test(t, "preprocess: -f tap produces two rest args", func(t *T) {
-		_, rest := preprocess([]string{"-f", "tap", "-c", "-r"})
+		_, rest := preprocess([]string{"-f", "tap", "-c", "--report"})
 		t.Equal(len(rest), 2)
 		t.End()
 	})

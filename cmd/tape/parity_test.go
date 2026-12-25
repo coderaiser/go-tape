@@ -73,3 +73,10 @@ func TestParityHelp(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityShortReport(t *testing.T) {
+	Test(t, "main: report has no short flag", func(t *T) {
+		t.Equal(runTape("-r").code, 4)
+		t.End()
+	})
+}
