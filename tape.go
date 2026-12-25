@@ -148,14 +148,14 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T), options ...Opti
 		tt := newT(t)
 		tt.at = at
 		done := make(chan struct{})
-		var crash, crashAt, stack string
+		var crash, stack string
 
 		go func() {
 			defer close(done)
 			defer func() {
 				if r := recover(); r != nil {
 					crash = fmt.Sprint(r)
-					crashAt, stack = trace(0)
+					_, stack = trace(0)
 				}
 			}()
 			fn(tt)
@@ -178,7 +178,7 @@ var Test TestFn = func(t *testing.T, name string, fn func(t *T), options ...Opti
 
 		if crash != "" {
 			result := operator.Fail("Error: " + crash)
-			tt.emit(result, crashAt, stack)
+			tt.emit(result, at, stack)
 			return
 		}
 

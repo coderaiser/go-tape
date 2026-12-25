@@ -143,3 +143,12 @@ func TestParityExtendHelper(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityPanicLocation(t *testing.T) {
+	result := runTape("-f", "json-lines", "./testdata/panics/...")
+
+	Test(t, "main: panic: the location is the test", func(t *T) {
+		t.Match(result.out, regexp.MustCompile(`"at":"at file://[^"]*panics_test\.go:10"`))
+		t.End()
+	})
+}
