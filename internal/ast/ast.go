@@ -231,9 +231,10 @@ func scanSource(src string) (total int, dynamicOnly bool, err error) {
 	if err != nil {
 		return 0, false, err
 	}
+	locals := localExtends(f)
 	ast.Inspect(f, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
-		if !ok || !isRunCall(call) {
+		if !ok || !isRunCall(call) && !isLocalCall(call, locals) {
 			return true
 		}
 		total++
@@ -243,6 +244,26 @@ func scanSource(src string) (total int, dynamicOnly bool, err error) {
 		return true
 	})
 	return total, dynamicOnly, nil
+}
+
+func localExtends(f *ast.File) map[string]bool {
+	locals := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if assign, ok := n.(*ast.AssignStmt); ok {
+			for i, value := range assign.Rhs {
+				if name, ok := assign.Lhs[i].(*ast.Ident); ok && isExtendCall(value) {
+					locals[name.Name] = true
+				}
+			}
+		}
+		return true
+	})
+	return locals
+}
+
+func isLocalCall(call *ast.CallExpr, locals map[string]bool) bool {
+	name, ok := call.Fun.(*ast.Ident)
+	return ok && len(call.Args) >= 2 && locals[name.Name]
 }
 
 func HasDynamicNames(dir string, exclude []string) (dynamic bool, err error) {

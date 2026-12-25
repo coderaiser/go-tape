@@ -89,3 +89,12 @@ func TestParityNoWorker(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityLocalExtend(t *testing.T) {
+	result := runTape("-f", "json-lines", "./testdata/local/...")
+
+	Test(t, "main: extend: a local Extend is in total", func(t *T) {
+		t.Match(result.out, `{"count":1,"total":1,"failed":1,"test":"local: extend"}`)
+		t.End()
+	})
+}
