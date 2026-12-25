@@ -100,7 +100,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if !formatter.Known(*format) {
 		_, _ = fmt.Fprintf(stderr, "tape: unknown format: %q\n", *format)
-		return 4
+		return 1
 	}
 
 	if help {
@@ -157,7 +157,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if !formatter.Known(*format) {
 		_, _ = fmt.Fprintf(stderr, "tape: unknown format: %q\n", *format)
-		return 4
+		return 1
 	}
 
 	if err := tapeast.LoadExtended(dir, exclude); err != nil {

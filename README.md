@@ -224,7 +224,7 @@ The returned number is the exit code.
 | `1` | tests failed |
 | `2` | stopped with Ctrl+C |
 | `3` | build, load or unhandled error |
-| `4` | invalid option or format |
+| `4` | invalid option |
 | `5` | skipped tests with `TAPE_CHECK_SKIPPED=1` |
 
 ## CLI

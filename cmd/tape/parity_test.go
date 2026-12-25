@@ -55,8 +55,8 @@ func TestParityRun(t *testing.T) {
 		t.Match(duplicates.out, "# pass 2\n# fail 1")
 		t.End()
 	})
-	Test(t, "main: unknown format exits 4", func(t *T) {
-		t.Equal(runTape("-f", "nope").code, 4)
+	Test(t, "main: unknown format exits 1", func(t *T) {
+		t.Equal(runTape("-f", "nope").code, 1)
 		t.End()
 	})
 	Test(t, "main: unknown option exits 4", func(t *T) {
