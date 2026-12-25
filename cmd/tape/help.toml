@@ -1,30 +1,25 @@
 [usage]
-text = "Usage: go-tape [options] [glob|path]"
+text = "Usage: tape [options] [path]"
 
 [[options]]
-flag = "-h"
+flag = "-h, --help"
 desc = "display this help and exit"
 
 [[options]]
-flag = "-v"
+flag = "-v, --version"
 desc = "output version information and exit"
 
 [[options]]
-flag = "-f, --format format"
-desc = "use a specific output format"
-note = "default: progress-bar on a terminal (tap when piped, fail on CI)\n                               values: tap|progress-bar|short|fail|time|json-lines\n                               or NAME for tape-formatter-NAME in PATH"
-
-[[options]]
-flag = "-s, -a, -d"
-desc = "turn on the check of scopes, assertions count, duplicates"
+flag = "-f, --format"
+desc = "use a specific output format - default: progress-bar/tap on CI"
 
 [[options]]
 flag = "--no-check-scopes"
-desc = "do not check that messages contain scope: 'scope: message'"
+desc = "do not check that messages contains scope: 'scope: message'"
 
 [[options]]
 flag = "--no-check-assertions-count"
-desc = "do not check that assertion count is no more than 1"
+desc = "do not check that assertion count is no more then 1"
 
 [[options]]
 flag = "--no-check-duplicates"
@@ -32,74 +27,8 @@ desc = "do not check messages for duplicates"
 
 [[options]]
 flag = "-c, --coverage [format]"
-desc = "show coverage after tests"
-note = "default format: lines  values: lines|code-frame|json-lines"
+desc = "show coverage after tests: lines|code-frame|json-lines"
 
 [[options]]
-flag = "-r, --report [file]"
-desc = "write lcov report to file (default: coverage.lcov)"
-note = "requires -c"
-
-[[env]]
-name = "TAPE_PROGRESS_BAR"
-desc = "force progress bar on (1) or off (0)"
-
-[[env]]
-name = "TAPE_PROGRESS_BAR_MIN"
-desc = "minimum test count to show progress bar (default: 100)"
-
-[[env]]
-name = "TAPE_PROGRESS_BAR_COLOR"
-desc = "progress bar color (ANSI escape or hex, default: yellow)"
-
-[[env]]
-name = "TAPE_PROGRESS_BAR_STACK"
-desc = "set to 0 to hide error stack traces"
-
-[[env]]
-name = "TAPE_TIMEOUT"
-desc = "per-test timeout (default: 3s, e.g. TAPE_TIMEOUT=30s)"
-
-[[env]]
-name = "TAPE_CHECK_SCOPES"
-desc = "set to 0 to disable scope format check (default: 1)"
-
-[[env]]
-name = "TAPE_CHECK_ASSERTIONS_COUNT"
-desc = "set to 0 to allow more than one assertion per test (default: 1)"
-
-[[env]]
-name = "TAPE_CHECK_SKIPPED"
-desc = "set to 1 to exit with error when skipped tests exist (default: 0)"
-
-[[env]]
-name = "TAPE_CHECK_DUPLICATES"
-desc = "set to 0 to disable duplicate message check (default: 1)"
-
-[[env]]
-name = "TAPE_TIME"
-desc = "force the time bar on (1) or off (0)"
-
-[[env]]
-name = "TAPE_TIME_MIN"
-desc = "minimum test count to show the time bar (default: 100)"
-
-[[env]]
-name = "TAPE_TIME_COLOR"
-desc = "time bar color"
-
-[[env]]
-name = "TAPE_TIME_STACK"
-desc = "set to 0 to hide error stack traces"
-
-[[env]]
-name = "TAPE_TIME_CLOCK"
-desc = "clock emoji of the time formatter"
-
-[[env]]
-name = "TAPE_JSON_LINES_FAIL"
-desc = "set to 1 to print only failures and the summary in json-lines"
-
-[[env]]
-name = "TAPE_CHECK_END"
-desc = "set to 1 to require t.End()"
+flag = "--report[=file]"
+desc = "write lcov report to file, requires -c"

@@ -64,3 +64,12 @@ func TestParityRun(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityHelp(t *testing.T) {
+	help := runTape("--help")
+
+	Test(t, "main: help: long flags of supertape", func(t *T) {
+		t.Match(help.out, "\nOptions\n   -h, --help                  display this help and exit\n   -v, --version ")
+		t.End()
+	})
+}
