@@ -2,6 +2,8 @@ package tape
 
 import (
 	"fmt"
+	"go/ast"
+	"reflect"
 	"runtime"
 	"strings"
 )
@@ -18,14 +20,14 @@ func userFrame(frame runtime.Frame) bool {
 	return !strings.HasPrefix(frame.Function, modulePath+".")
 }
 
-func trace(skip int) (at, stack string) {
+func trace(skip int, helpers ...string) (at, stack string) {
 	pcs := make([]uintptr, 32)
 	n := runtime.Callers(skip+2, pcs)
 	frames := runtime.CallersFrames(pcs[:n])
 	var lines []string
 	for {
 		frame, more := frames.Next()
-		if userFrame(frame) {
+		if userFrame(frame) && helperName(frame.Function, helpers) == "" {
 			location := fmt.Sprintf("%s:%d", frame.File, frame.Line)
 			if at == "" {
 				at = location
@@ -79,4 +81,47 @@ func lowerFirst(name string) string {
 		return ""
 	}
 	return strings.ToLower(name[:1]) + name[1:]
+}
+
+func helperPrefixes(value any) []string {
+	kind := reflect.TypeOf(value)
+	if kind != nil && kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
+	if kind == nil || kind.Name() == "" || kind == reflect.TypeFor[T]() {
+		return nil
+	}
+	name, _, generic := strings.Cut(kind.Name(), "[")
+	if generic {
+		name += "[...]"
+	}
+	path := kind.PkgPath()
+	return []string{path + "." + name + ".", path + ".(*" + name + ")."}
+}
+
+func helperName(function string, helpers []string) string {
+	for _, prefix := range helpers {
+		method, found := strings.CutPrefix(function, prefix)
+		if found {
+			method, _, _ = strings.Cut(method, ".")
+			return method
+		}
+	}
+	return ""
+}
+
+func calledHelper(helpers []string) string {
+	pcs := make([]uintptr, 32)
+	n := runtime.Callers(2, pcs)
+	frames := runtime.CallersFrames(pcs[:n])
+	found := ""
+	for {
+		frame, more := frames.Next()
+		if name := helperName(frame.Function, helpers); ast.IsExported(name) {
+			found = name
+		}
+		if !more {
+			return lowerFirst(found)
+		}
+	}
 }

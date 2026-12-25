@@ -76,7 +76,9 @@ func Extend[XT any](factory func(*T) XT) ExtendFn[XT] {
 	return ExtendFn[XT](func(t *testing.T, name string, fn func(XT), options ...Options) {
 		t.Helper()
 		Test(t, name, func(base *T) {
-			fn(factory(base))
+			extended := factory(base)
+			base.helpers = helperPrefixes(extended)
+			fn(extended)
 		}, options...)
 	})
 }

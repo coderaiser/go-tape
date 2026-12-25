@@ -20,6 +20,7 @@ type T struct {
 	assertions int
 	closed     atomic.Bool
 	at         string
+	helpers    []string
 }
 
 func newT(t *testing.T) *T { return &T{t: t} }
@@ -45,7 +46,7 @@ func (tt *T) Report(r Result) {
 	}
 	at, stack := r.At, ""
 	if !r.Ok && at == "" {
-		at, stack = trace(0)
+		at, stack = trace(0, tt.helpers...)
 	}
 	tt.emit(r, at, stack)
 }
@@ -55,7 +56,7 @@ func (tt *T) misuse(message string) {
 	if tt.closed.Load() {
 		return
 	}
-	_, stack := trace(0)
+	_, stack := trace(0, tt.helpers...)
 	tt.emit(operator.Fail(message), operatorAt(), stack)
 }
 
@@ -123,6 +124,9 @@ func (tt *T) hit() bool {
 
 func (tt *T) assert(r Result, message []string) {
 	tt.t.Helper()
+	if name := calledHelper(tt.helpers); name != "" {
+		r.Operator = name
+	}
 	tt.Report(named(r, message))
 }
 

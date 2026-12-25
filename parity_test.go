@@ -116,3 +116,37 @@ func TestParityMisuse(t *testing.T) {
 		t.End()
 	})
 }
+
+type pointerHelper struct{}
+
+type genericHelper[V any] struct{}
+
+func TestParityHelperPrefixes(t *testing.T) {
+	Test(t, "parity: a generic helper pointer has prefixes", func(t *T) {
+		t.Match(helperPrefixes(&genericHelper[int]{})[0], `genericHelper\[\.\.\.\]\.$`)
+		t.End()
+	})
+	Test(t, "parity: a helper pointer uses its type", func(t *T) {
+		t.Match(helperPrefixes(&pointerHelper{})[1], `\(\*pointerHelper\)\.$`)
+		t.End()
+	})
+	Test(t, "parity: a helper with no type has no prefix", func(t *T) {
+		t.Equal(len(helperPrefixes(nil)), 0)
+		t.End()
+	})
+}
+
+type checked struct{ *T }
+
+func (c checked) IsOne(value int) {
+	c.Equal(value, 1)
+}
+
+func TestParityHelperCall(t *testing.T) {
+	check := Extend(func(t *T) checked { return checked{t} })
+
+	check(t, "parity: a helper assertion passes", func(t checked) {
+		t.IsOne(1)
+		t.End()
+	})
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -126,6 +127,19 @@ func TestParityAfterEnd(t *testing.T) {
 	})
 	Test(t, "main: end twice: the location is end", func(t *T) {
 		t.Match(result.out, `at Object\.end \(file://.*t\.go:\d+\)`)
+		t.End()
+	})
+}
+
+func TestParityExtendHelper(t *testing.T) {
+	result := runTape("-f", "json-lines", "./testdata/local/...")
+
+	Test(t, "main: extend: the location is the call of the helper", func(t *T) {
+		t.Match(result.out, regexp.MustCompile(`"at":"at file://[^"]*local_test\.go:22"`))
+		t.End()
+	})
+	Test(t, "main: extend: the operator is the helper", func(t *T) {
+		t.Match(result.out, `"operator":"isOne"`)
 		t.End()
 	})
 }
