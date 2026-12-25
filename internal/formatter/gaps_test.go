@@ -37,3 +37,14 @@ func TestGapsFormats(t *testing.T) {
 		t.NotMatch(onlyFailures, `"total"`)
 	})
 }
+
+func TestOperatorLocation(t *testing.T) {
+	out := &strings.Builder{}
+	d := formatter.New("tap", out, 1)
+	d.Emit(stream.Event{Type: stream.TypeFail, Test: "a: b", Count: 1, At: "Object.ok (file:///t.go:1)"})
+
+	Test(t, "formatter: an operator location keeps its name", func(t *T) {
+		t.Match(out.String(), "at Object.ok")
+		t.End()
+	})
+}

@@ -116,3 +116,16 @@ func TestParityValidationStack(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityAfterEnd(t *testing.T) {
+	result := runTape("-f", "tap", "./testdata/misuse/...")
+
+	Test(t, "main: after end: the location is the operator", func(t *T) {
+		t.Match(result.out, `at Object\.ok \(file://.*t\.go:\d+\)`)
+		t.End()
+	})
+	Test(t, "main: end twice: the location is end", func(t *T) {
+		t.Match(result.out, `at Object\.end \(file://.*t\.go:\d+\)`)
+		t.End()
+	})
+}

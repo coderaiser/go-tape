@@ -52,3 +52,31 @@ func errorLine(message string) string {
 	}
 	return "Error: " + message
 }
+
+const operatorPrefix = "Object."
+
+func operatorAt() string {
+	pcs := make([]uintptr, 32)
+	n := runtime.Callers(2, pcs)
+	frames := runtime.CallersFrames(pcs[:n])
+	var operator runtime.Frame
+	for more := true; more; {
+		var frame runtime.Frame
+		frame, more = frames.Next()
+		if userFrame(frame) {
+			break
+		}
+		if strings.HasPrefix(frame.Function, modulePath+".(*T).") {
+			operator = frame
+		}
+	}
+	name := strings.TrimPrefix(operator.Function, modulePath+".(*T).")
+	return fmt.Sprintf("%s%s (file://%s:%d)", operatorPrefix, lowerFirst(name), operator.File, operator.Line)
+}
+
+func lowerFirst(name string) string {
+	if name == "" {
+		return ""
+	}
+	return strings.ToLower(name[:1]) + name[1:]
+}

@@ -140,6 +140,9 @@ func fileLink(at, dir string) string {
 		return ""
 	}
 	at = strings.TrimRight(at, ":")
+	if strings.HasPrefix(at, "Object.") {
+		return "at " + at
+	}
 	if dir != "" && !strings.HasPrefix(at, "/") {
 		at = dir + "/" + at
 	}

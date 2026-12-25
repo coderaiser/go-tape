@@ -50,6 +50,15 @@ func (tt *T) Report(r Result) {
 	tt.emit(r, at, stack)
 }
 
+func (tt *T) misuse(message string) {
+	tt.t.Helper()
+	if tt.closed.Load() {
+		return
+	}
+	_, stack := trace(0)
+	tt.emit(operator.Fail(message), operatorAt(), stack)
+}
+
 func (tt *T) emit(r Result, at, stack string) {
 	tt.t.Helper()
 	if r.Ok {
@@ -108,7 +117,7 @@ func (tt *T) hit() bool {
 	if !tt.ended {
 		return true
 	}
-	tt.Report(operator.Fail("Cannot run assertions after 't.end()' called"))
+	tt.misuse("Cannot run assertions after 't.end()' called")
 	return false
 }
 
@@ -275,7 +284,7 @@ func (tt *T) Comment(message string) {
 func (tt *T) End() {
 	tt.t.Helper()
 	if tt.ended {
-		tt.Report(operator.Fail("Cannot use a couple 't.end()' operators in one test"))
+		tt.misuse("Cannot use a couple 't.end()' operators in one test")
 		return
 	}
 	tt.ended = true

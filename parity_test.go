@@ -98,3 +98,21 @@ func TestParityOperatorsAfterEnd(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityMisuse(t *testing.T) {
+	Test(t, "parity: an assertion after end uses the operator", func(t *T) {
+		tt := recorded()
+		tt.End()
+		tt.Ok(true)
+		t.Match(operatorAt(), "Object")
+		t.End()
+	})
+	Test(t, "parity: a timed out test ignores a second end", func(t *T) {
+		tt := recorded()
+		tt.End()
+		tt.closed.Store(true)
+		tt.End()
+		t.NotOk(tt.TB().Failed())
+		t.End()
+	})
+}
