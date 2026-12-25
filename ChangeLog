@@ -1,3 +1,24 @@
+2026.12.25, v1.5.3
+
+fix:
+- 8ab9900 formatter: progress-bar: empty lines like supertape
+- 370eb8b diff: show a list like supertape
+- f783eb3 formatter: json-lines: diff output like supertape
+- 56506f5 tape: location of a panic is the test
+- 372d60b tape: location and operator of an extension helper
+- d5e36fa tape: location of an error after t.end()
+- c7c7035 tape: no stack frame for a validation failure
+- 96a4a15 tape: report a duplicate name after the first test
+- 26d6d8c tape: count tests of a local Extend
+- 4514234 tape: remove short flag -r of --report
+- cc8a65c tape: help text like supertape
+- 3c65052 tape: exit with 1 on unknown format
+- 4033f14 tape: json-lines and TAP output match supertape
+- c60d2d3 tape: do not count skipped tests in the total
+
+feature:
+- 5e045d7 tape: accept --no-worker
+
 2026.12.24, v1.5.2
 
 fix:
