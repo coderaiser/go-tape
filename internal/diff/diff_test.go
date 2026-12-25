@@ -250,3 +250,10 @@ func TestDiffMultilineEqualEmpty(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestDiffListBrackets(t *testing.T) {
+	tape.Test(t, "diff: a list has square brackets and no type", func(t *tape.T) {
+		t.Equal(diff.Diff([]int{1, 2}, []int{1, 3}), "  [\n    1,\n-   2,\n+   3,\n  ]\n")
+		t.End()
+	})
+}

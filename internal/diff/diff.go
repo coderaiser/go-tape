@@ -88,14 +88,14 @@ func prettyValue(v reflect.Value, depth int) string {
 			return v.Type().String() + "(nil)"
 		}
 		if v.Len() == 0 {
-			return v.Type().String() + "{}"
+			return "[]"
 		}
 		var sb strings.Builder
-		sb.WriteString(v.Type().String() + "{\n")
+		sb.WriteString("[\n")
 		for i := 0; i < v.Len(); i++ {
 			sb.WriteString(ind1 + prettyValue(v.Index(i), depth+1) + ",\n")
 		}
-		sb.WriteString(ind + "}")
+		sb.WriteString(ind + "]")
 		return sb.String()
 
 	case reflect.String:
