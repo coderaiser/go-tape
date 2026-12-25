@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	tapeast "github.com/coderaiser/go-tape/internal/ast"
 	"github.com/coderaiser/go-tape/internal/config"
 )
 
@@ -93,6 +94,10 @@ func Run(total int, args ...string) (<-chan Event, error) {
 }
 
 func Start(total int, setup func(*exec.Cmd), args ...string) (<-chan Event, error) {
+	return StartWith(total, setup, nil, args...)
+}
+
+func StartWith(total int, setup func(*exec.Cmd), duplicates map[string]tapeast.Duplicate, args ...string) (<-chan Event, error) {
 	cmd := execCommand("go", args...)
 	if setup != nil {
 		setup(cmd)
@@ -107,7 +112,7 @@ func Start(total int, setup func(*exec.Cmd), args ...string) (<-chan Event, erro
 		return nil, err
 	}
 	parsed := make(chan Event)
-	go parse(stdout, total, parsed)
+	go parse(stdout, total, duplicates, parsed)
 
 	ch := make(chan Event)
 	go func() {
@@ -133,16 +138,17 @@ func Start(total int, setup func(*exec.Cmd), args ...string) (<-chan Event, erro
 // Pure — no exec. Used directly in tests.
 func Parse(r io.Reader, total int) <-chan Event {
 	ch := make(chan Event)
-	go parse(r, total, ch)
+	go parse(r, total, nil, ch)
 	return ch
 }
 
 // parse is the shared goroutine body.
-func parse(r io.Reader, total int, ch chan<- Event) {
+func parse(r io.Reader, total int, duplicates map[string]tapeast.Duplicate, ch chan<- Event) {
 	defer close(ch)
 	p := &parser{
 		ch:       ch,
 		total:    total,
+		known:    duplicates,
 		tests:    make(map[string][]string),
 		packages: make(map[string][]string),
 		broken:   make(map[string]bool),
@@ -176,6 +182,7 @@ type parser struct {
 	broken   map[string]bool
 	reported map[string]bool
 	names    map[string]string
+	known    map[string]tapeast.Duplicate
 	holding  bool
 	held     []Event
 }
@@ -413,8 +420,16 @@ func (p *parser) duplicate(pkg, label string, name *testName) {
 		return
 	}
 	first, seen := p.names[name.Name]
-	if !seen {
-		p.names[name.Name] = name.At
+	at := name.At
+	known, static := p.known[name.Name]
+	switch {
+	case !seen:
+		p.names[name.Name] = at
+		if !static {
+			return
+		}
+		first, at = known.First, known.Second
+	case static:
 		return
 	}
 	p.broken[pkg] = true
@@ -428,8 +443,8 @@ func (p *parser) duplicate(pkg, label string, name *testName) {
 		Count:      p.count,
 		Message:    message,
 		Operator:   "fail",
-		At:         name.At,
-		ErrorStack: fmt.Sprintf("Error: %s\n    at %s", message, name.At),
+		At:         at,
+		ErrorStack: "    at file://" + first,
 	})
 	p.end(label, true, false)
 }

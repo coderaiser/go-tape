@@ -189,6 +189,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(names) > 0 {
 		total = len(names)
 	}
+	var duplicates map[string]tapeast.Duplicate
+	if len(names) == 0 {
+		duplicates, err = tapeast.FindDuplicates(dir, exclude, sel.files)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "tape: scan duplicates: %v\n", err)
+			return 3
+		}
+	}
 	counted, wasCounted := os.LookupEnv("TAPE_COUNT")
 	if err := os.Setenv("TAPE_COUNT", "1"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: setenv: %v\n", err)
@@ -246,7 +254,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if watched.active {
 		setup = detach
 	}
-	ch, err := stream.Start(total, setup, goArgs...)
+	ch, err := stream.StartWith(total, setup, duplicates, goArgs...)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "tape: %v\n", err)
 		return 3

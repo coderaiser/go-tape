@@ -98,3 +98,12 @@ func TestParityLocalExtend(t *testing.T) {
 		t.End()
 	})
 }
+
+func TestParityDuplicateOrder(t *testing.T) {
+	result := runTape("-f", "tap", "./testdata/duplicates/...")
+
+	Test(t, "main: duplicates: reported after the first test", func(t *T) {
+		t.Match(result.out, `ok 1 should be truthy\nnot ok 2 Duplicate at file://`)
+		t.End()
+	})
+}

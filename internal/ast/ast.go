@@ -1,7 +1,9 @@
 package ast
 
 import (
+	"fmt"
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -607,4 +609,48 @@ func FindAllTestNames(dir string, exclude []string) ([]string, error) {
 		return nil
 	})
 	return all, err
+}
+
+type Duplicate struct {
+	First  string
+	Second string
+}
+
+func FindDuplicates(dir string, exclude, files []string) (map[string]Duplicate, error) {
+	selected := map[string]bool{}
+	for _, file := range files {
+		path, _ := filepath.Abs(file)
+		selected[path] = true
+	}
+	first := map[string]string{}
+	duplicates := map[string]Duplicate{}
+	err := walkTestFilesWithPath(dir, exclude, func(path, src string) error {
+		matched, err := build.Default.MatchFile(filepath.Dir(path), filepath.Base(path))
+		if err != nil || !matched || len(selected) > 0 && !selected[path] {
+			return err
+		}
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, path, src, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) != 3 || !isTestCall(call) || !isLiteralName(call) {
+				return true
+			}
+			name := literal(call.Args[1].(*ast.BasicLit))
+			at := fmt.Sprintf("%s:%d", path, fset.Position(call.Pos()).Line)
+			if _, seen := first[name]; !seen {
+				first[name] = at
+				return true
+			}
+			if _, found := duplicates[name]; !found {
+				duplicates[name] = Duplicate{First: first[name], Second: at}
+			}
+			return true
+		})
+		return nil
+	})
+	return duplicates, err
 }
